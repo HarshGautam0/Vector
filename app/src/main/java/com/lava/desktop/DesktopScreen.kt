@@ -1871,4 +1871,3 @@ private fun readBatteryPercent(context: Context): Int {
         val scale = intent?.getIntExtra("scale", -1) ?: -1
         if (level >= 0 && scale > 0) (level * 100 / scale) else -1
     } catch (_: Exception) { -1 }
-}
