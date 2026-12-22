@@ -1785,6 +1785,11 @@ private fun AppTaskbarButton(
         ) {
             Image(app.icon, app.name, Modifier.size(25.dp))
         }
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+            modifier = Modifier.background(MaterialTheme.colorScheme.surface)
+        ) {
             DropdownMenuItem(
                 text = { Text("App info / Uninstall", color = MaterialTheme.colorScheme.onSurface) },
                 onClick = {
@@ -1795,7 +1800,6 @@ private fun AppTaskbarButton(
             )
             DropdownMenuItem(
                 text = { Text("Remove from taskbar", color = MaterialTheme.colorScheme.onSurface) },
-
                 onClick = {
                     menuExpanded = false
                     onRemove()
@@ -1805,6 +1809,7 @@ private fun AppTaskbarButton(
         }
     }
 }
+
 
 @Suppress("DEPRECATION")
 private fun resolveDeviceCity(context: Context): String? {
@@ -1871,3 +1876,4 @@ private fun readBatteryPercent(context: Context): Int {
         val scale = intent?.getIntExtra("scale", -1) ?: -1
         if (level >= 0 && scale > 0) (level * 100 / scale) else -1
     } catch (_: Exception) { -1 }
+}
