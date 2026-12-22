@@ -807,31 +807,39 @@ fun DesktopScreen() {
 
         // Photo Frame is Vector's only built-in desktop widget. It is configured separately
         // from wallpaper in Home Screen settings.
-        if (photoVisible) MovableWidget(
-            "photo", loadOffset("photo", Offset(170f, 110f)),
-            (availableWidthPx - 190f).coerceAtLeast(0f),
-            (availableHeightPx - 150f).coerceAtLeast(0f),
-            { saveOffset("photo", it) }, resizable = false
-        ) {
-            val photoBitmap = remember(photoUri) {
-                try { photoUri?.let { context.contentResolver.openInputStream(Uri.parse(it))?.use { stream -> BitmapFactory.decodeStream(stream)?.asImageBitmap() } } }
-                catch (_: Exception) { null }
-            }
-            if (photoBitmap != null) {
-                Image(photoBitmap, "Photo frame", Modifier.width(175.dp).height(125.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop)
-            } else {
-                Surface(
-                    modifier = Modifier.width(175.dp).height(125.dp).clip(RoundedCornerShape(14.dp)).clickable { togglePanel(DesktopPanel.PHOTO) },
-                    color = panelColor.copy(alpha = .82f),
-                    shape = RoundedCornerShape(14.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = .65f))
-                ) {
-                    Box(contentAlignment = Alignment.Center) { Text("Choose a photo", color = textColor, fontSize = 12.sp) }
+                if (photoVisible) {
+            PinchMovableBox(
+                keyName = "photo_d$currentDesktop",
+                prefs = prefs,
+                initialOffset = loadOffset("photo", Offset(170f, 110f)),
+                defaultWidth = 175f,
+                defaultHeight = 125f,
+                minWidth = 110f,
+                minHeight = 90f,
+                maxScreenWidth = availableWidthPx,
+                maxScreenHeight = availableHeightPx,
+                accent = accent,
+                onMove = { saveOffset("photo", it) }
+            ) { w, h ->
+                val photoBitmap = remember(photoUri) {
+                    try { photoUri?.let { context.contentResolver.openInputStream(Uri.parse(it))?.use { stream -> BitmapFactory.decodeStream(stream)?.asImageBitmap() } } }
+                    catch (_: Exception) { null }
+                }
+                if (photoBitmap != null) {
+                    Image(photoBitmap, "Photo frame", Modifier.size(w.dp, h.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop)
+                } else {
+                    Surface(
+                        modifier = Modifier.size(w.dp, h.dp).clip(RoundedCornerShape(14.dp)).clickable { togglePanel(DesktopPanel.PHOTO) },
+                        color = panelColor.copy(alpha = .82f),
+                        shape = RoundedCornerShape(14.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = .65f))
+                    ) {
+                        Box(contentAlignment = Alignment.Center) { Text("Choose a photo", color = textColor, fontSize = 12.sp) }
+                    }
                 }
             }
         }
 
-        // Native Android widgets selected from the device's own widget picker.
         nativeWidgetIds.forEachIndexed { index, widgetId ->
             val provider = appWidgetManager.getAppWidgetInfo(widgetId)
             if (provider != null) {
@@ -839,59 +847,44 @@ fun DesktopScreen() {
                 val defaultY = 190f + (index / 2) * 210f
                 val widgetWidth = nativeWidgetWidths[widgetId] ?: maxOf(provider.minWidth, if (compact) 190 else 220)
                 val widgetHeight = nativeWidgetHeights[widgetId] ?: maxOf(provider.minHeight, 140)
-                MovableWidget(
-                    keyName = "native_widget_$widgetId",
-                    initial = loadOffset("native_widget_$widgetId", Offset(defaultX, defaultY)),
-                    maxX = (availableWidthPx - widgetWidth - 12f).coerceAtLeast(0f),
-                    maxY = (availableHeightPx - widgetHeight - 40f).coerceAtLeast(0f),
+                PinchMovableBox(
+                    keyName = "native_widget_${widgetId}_d$currentDesktop",
+                    prefs = prefs,
+                    initialOffset = loadOffset("native_widget_$widgetId", Offset(defaultX, defaultY)),
+                    defaultWidth = widgetWidth.toFloat(),
+                    defaultHeight = widgetHeight.toFloat(),
+                    minWidth = maxOf(provider.minWidth, 120).toFloat(),
+                    minHeight = maxOf(provider.minHeight, 80).toFloat(),
+                    maxScreenWidth = availableWidthPx,
+                    maxScreenHeight = availableHeightPx,
+                    accent = accent,
                     onMove = { saveOffset("native_widget_$widgetId", it) },
-                    onDragStart = { activeNativeWidgetId = widgetId },
-                    onDragEnd = { _ -> activeNativeWidgetId = widgetId },
-                    resizable = true,
-                    initialWidth = widgetWidth.toFloat(),
-                    initialHeight = widgetHeight.toFloat(),
-                    onResize = { newWidth, newHeight ->
-                        val width = newWidth.toInt().coerceIn(maxOf(provider.minWidth, 140), availableWidthPx.toInt().coerceAtLeast(maxOf(provider.minWidth, 140)))
-                        val height = newHeight.toInt().coerceIn(maxOf(provider.minHeight, 90), availableHeightPx.toInt().coerceAtLeast(maxOf(provider.minHeight, 90)))
-                        nativeWidgetWidths = nativeWidgetWidths + (widgetId to width)
-                        nativeWidgetHeights = nativeWidgetHeights + (widgetId to height)
-                    },
-                    onResizeFinished = { _, _ ->
+                    onSizeChanged = { newW, newH ->
+                        nativeWidgetWidths = nativeWidgetWidths + (widgetId to newW)
+                        nativeWidgetHeights = nativeWidgetHeights + (widgetId to newH)
                         prefs.edit()
                             .putStringSet("native_widget_widths", nativeWidgetWidths.map { "${it.key}=${it.value}" }.toSet())
                             .putStringSet("native_widget_heights", nativeWidgetHeights.map { "${it.key}=${it.value}" }.toSet())
                             .apply()
-                    }
-                ) {
-                    Box {
-                        AndroidView(
-                            factory = { viewContext ->
-                                appWidgetHost.createView(viewContext, widgetId, provider).apply {
-                                    setAppWidget(widgetId, provider)
-                                    updateAppWidgetSize(null, widgetWidth, widgetHeight, widgetWidth, widgetHeight)
-                                }
-                            },
-                            update = { view ->
-                                view.updateAppWidgetSize(null, widgetWidth, widgetHeight, widgetWidth, widgetHeight)
-                            },
-                            modifier = Modifier.width(widgetWidth.dp).height(widgetHeight.dp)
-                        )
-                        if (activeNativeWidgetId == widgetId) {
-                            IconButton(
-                                onClick = { removeNativeWidget(widgetId); activeNativeWidgetId = null },
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .offset(x = (-3).dp, y = 3.dp)
-                                    .size(32.dp)
-                                    .background(Color(0xDD202020), CircleShape)
-                            ) {
-                                Icon(Icons.Default.Close, "Remove widget", tint = Color.White, modifier = Modifier.size(18.dp))
+                    },
+                    onRemove = { removeNativeWidget(widgetId) }
+                ) { w, h ->
+                    AndroidView(
+                        factory = { viewContext ->
+                            appWidgetHost.createView(viewContext, widgetId, provider).apply {
+                                setAppWidget(widgetId, provider)
+                                updateAppWidgetSize(null, w.toInt(), h.toInt(), w.toInt(), h.toInt())
                             }
-                        }
-                    }
+                        },
+                        update = { view ->
+                            view.updateAppWidgetSize(null, w.toInt(), h.toInt(), w.toInt(), h.toInt())
+                        },
+                        modifier = Modifier.size(w.dp, h.dp)
+                    )
                 }
             }
         }
+
 
         if (showWidgetProviderPicker) {
             AlertDialog(
