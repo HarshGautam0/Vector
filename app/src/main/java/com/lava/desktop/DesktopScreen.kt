@@ -1152,10 +1152,7 @@ fun DesktopScreen() {
                 
         WindowsSnapOverlay(
             context = context,
-            prefs = prefs,
             apps = remember(apps) { apps.map { ExtraAppItem(it.name, it.packageName, it.icon) } },
-            preselectedFirstApp = splitFirstAppPkg,
-            onClearPreselectedApp = { splitFirstAppPkg = null },
             panelColor = panelColor,
             textColor = textColor,
             accent = accent
@@ -1773,6 +1770,7 @@ private fun AppTaskbarButton(
     foreground: Color,
     accent: Color
 ) {
+    val context = LocalContext.current
     var menuExpanded by remember(app.packageName) { mutableStateOf(false) }
     Box {
         Box(
@@ -1786,13 +1784,17 @@ private fun AppTaskbarButton(
         ) {
             Image(app.icon, app.name, Modifier.size(25.dp))
         }
-        DropdownMenu(
-            expanded = menuExpanded,
-            onDismissRequest = { menuExpanded = false },
-            modifier = Modifier.background(MaterialTheme.colorScheme.surface)
-        ) {
+            DropdownMenuItem(
+                text = { Text("App info / Uninstall", color = MaterialTheme.colorScheme.onSurface) },
+                onClick = {
+                    menuExpanded = false
+                    openSafeAppInfo(context, app.packageName)
+                },
+                leadingIcon = { Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            )
             DropdownMenuItem(
                 text = { Text("Remove from taskbar", color = MaterialTheme.colorScheme.onSurface) },
+
                 onClick = {
                     menuExpanded = false
                     onRemove()
