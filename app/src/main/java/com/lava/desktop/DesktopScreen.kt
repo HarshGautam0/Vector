@@ -1149,15 +1149,18 @@ fun DesktopScreen() {
             }
             null -> Unit
         }
+                
         WindowsSnapOverlay(
             context = context,
+            prefs = prefs,
             apps = remember(apps) { apps.map { ExtraAppItem(it.name, it.packageName, it.icon) } },
-            preselectedPkg = splitFirstAppPkg,
-            onClearPreselected = { splitFirstAppPkg = null },
+            preselectedFirstApp = splitFirstAppPkg,
+            onClearPreselectedApp = { splitFirstAppPkg = null },
             panelColor = panelColor,
             textColor = textColor,
             accent = accent
         )
+
 
         // Taskbar shows the six most recently launched apps between Start and the editor.
         val openedApps = openedAppPackages.mapNotNull { packageName -> apps.firstOrNull { it.packageName == packageName } }
