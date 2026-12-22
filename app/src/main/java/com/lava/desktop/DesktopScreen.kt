@@ -1159,6 +1159,7 @@ fun DesktopScreen() {
         )
 
 
+
         // Taskbar shows the six most recently launched apps between Start and the editor.
         val openedApps = openedAppPackages.mapNotNull { packageName -> apps.firstOrNull { it.packageName == packageName } }
         val visibleAppLimit = when {
