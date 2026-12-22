@@ -122,7 +122,7 @@ private data class DesktopTheme(
 )
 
 private val DesktopThemes = listOf(
-    DesktopTheme("Aurora Blue", Color(0xFF0756A8), Color(0xFF1678D2), Color(0xFF62B5ED), Color(0xF2F5F9FF), false),
+    DesktopTheme("Aurora Blue", Color(0xFF0756A8), Color(0xFF1678D2), Color(0xFF62B5ED), Color(0xEB10243E), true),
     DesktopTheme("Midnight Black", Color(0xFF080D18), Color(0xFF17243A), Color(0xFF263B59), Color(0xF2253042), true),
     DesktopTheme("Neon Purple", Color(0xFF28145C), Color(0xFF5931A5), Color(0xFF9872E8), Color(0xF2252038), true),
     DesktopTheme("Ocean Teal", Color(0xFF064C55), Color(0xFF087F8C), Color(0xFF36B8B0), Color(0xF2F0FBFA), false),
@@ -886,10 +886,14 @@ fun DesktopScreen() {
         }
 
 
-        if (showWidgetProviderPicker) {
+                if (showWidgetProviderPicker) {
             AlertDialog(
                 onDismissRequest = { showWidgetProviderPicker = false },
-                title = { Text("Add a device widget") },
+                containerColor = panelColor,
+                titleContentColor = textColor,
+                textContentColor = textColor,
+                title = { Text("Add a device widget", color = textColor) },
+
                 text = {
                     Column(
                         Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
@@ -965,7 +969,7 @@ fun DesktopScreen() {
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { showWidgetProviderPicker = false }) { Text("Cancel") }
+                    TextButton(onClick = { showWidgetProviderPicker = false }) { Text("Cancel", color = accent) }
                 }
             )
         }
