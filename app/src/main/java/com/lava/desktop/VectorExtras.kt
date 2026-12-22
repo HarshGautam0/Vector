@@ -9,8 +9,9 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -127,22 +129,31 @@ fun PinchMovableBox(
                 if (isPinching || showControls) Modifier.border(2.dp, accent, RoundedCornerShape(14.dp))
                 else Modifier
             )
+            // Intercepts 2-finger pinch BEFORE native AndroidView widgets can click/open
             .pointerInput(keyName, maxScreenWidth, maxScreenHeight) {
-                detectTransformGestures { _, _, zoom, _ ->
-                    if (zoom != 1f) {
-                        isPinching = true
-                        showControls = true
-                        controlTimerToken++
-                        val newW = (widthDp * zoom).coerceIn(minWidth, (maxScreenWidth - 16f).coerceAtLeast(minWidth))
-                        val newH = (heightDp * zoom).coerceIn(minHeight, (maxScreenHeight - 80f).coerceAtLeast(minHeight))
-                        widthDp = newW
-                        heightDp = newH
-                        prefs.edit()
-                            .putFloat("pinch_w_$keyName", newW)
-                            .putFloat("pinch_h_$keyName", newH)
-                            .apply()
-                        onSizeChanged?.invoke(newW.toInt(), newH.toInt())
-                    }
+                awaitEachGesture {
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val pressedCount = event.changes.count { it.pressed }
+                        if (pressedCount >= 2) {
+                            val zoom = event.calculateZoom()
+                            if (zoom != 1f) {
+                                isPinching = true
+                                showControls = true
+                                controlTimerToken++
+                                val newW = (widthDp * zoom).coerceIn(minWidth, (maxScreenWidth - 16f).coerceAtLeast(minWidth))
+                                val newH = (heightDp * zoom).coerceIn(minHeight, (maxScreenHeight - 80f).coerceAtLeast(minHeight))
+                                widthDp = newW
+                                heightDp = newH
+                                prefs.edit()
+                                    .putFloat("pinch_w_$keyName", newW)
+                                    .putFloat("pinch_h_$keyName", newH)
+                                    .apply()
+                                onSizeChanged?.invoke(newW.toInt(), newH.toInt())
+                            }
+                            event.changes.forEach { it.consume() }
+                        }
+                    } while (event.changes.any { it.pressed })
                 }
             }
             .pointerInput(keyName, maxScreenWidth, maxScreenHeight) {
