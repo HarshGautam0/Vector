@@ -256,7 +256,14 @@ fun DesktopScreen() {
     var taskbarAccentMode by remember { mutableStateOf(prefs.getBoolean("taskbar_accent_mode", false)) }
     var widgetAccentMode by remember { mutableStateOf(prefs.getBoolean("widget_accent_mode", false)) }
     var desktopPackages by remember { mutableStateOf(prefs.getStringSet("desktop_apps", emptySet())?.toSet() ?: emptySet()) }
+    var currentDesktop by remember { mutableIntStateOf(prefs.getInt("current_desktop", 1)) }
+    var splitFirstAppPkg by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(currentDesktop) {
+        val key = if (currentDesktop == 1) "desktop_apps" else "desktop_apps_2"
+        desktopPackages = prefs.getStringSet(key, emptySet())?.toSet() ?: emptySet()
+    }
     var openedAppPackages by remember {
+
         mutableStateOf(
             (prefs.getString("opened_app_packages_ordered", null)
                 ?.split("|")?.filter { it.isNotBlank() }
@@ -574,13 +581,14 @@ fun DesktopScreen() {
             .remove("shortcut_${packageName}_landscape_x")
             .remove("shortcut_${packageName}_landscape_y")
             .apply()
-        desktopPackages = desktopPackages + packageName
-        saveSet("desktop_apps", desktopPackages)
+            desktopPackages = desktopPackages + packageName
+        saveSet(if (currentDesktop == 1) "desktop_apps" else "desktop_apps_2", desktopPackages)
     }
     fun removeDesktopApp(packageName: String) {
         desktopPackages = desktopPackages - packageName
-        saveSet("desktop_apps", desktopPackages)
+        saveSet(if (currentDesktop == 1) "desktop_apps" else "desktop_apps_2", desktopPackages)
     }
+
 
     LaunchedEffect(apps) {
         if (prefs.getStringSet("desktop_apps", null) == null) {
@@ -1141,6 +1149,15 @@ fun DesktopScreen() {
             }
             null -> Unit
         }
+        WindowsSnapOverlay(
+            context = context,
+            apps = remember(apps) { apps.map { ExtraAppItem(it.name, it.packageName, it.icon) } },
+            preselectedPkg = splitFirstAppPkg,
+            onClearPreselected = { splitFirstAppPkg = null },
+            panelColor = panelColor,
+            textColor = textColor,
+            accent = accent
+        )
 
         // Taskbar shows the six most recently launched apps between Start and the editor.
         val openedApps = openedAppPackages.mapNotNull { packageName -> apps.firstOrNull { it.packageName == packageName } }
@@ -1165,10 +1182,13 @@ fun DesktopScreen() {
             shadowElevation = 12.dp,
             border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .24f))
         ) {
-            Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 WindowsStartButton(onClick = { togglePanel(DesktopPanel.START); searchText = "" })
+                Spacer(Modifier.width(6.dp))
+                VirtualDesktopPill(currentDesktop, { currentDesktop = it; prefs.edit().putInt("current_desktop", it).apply() }, accent, taskbarForeground)
                 Spacer(Modifier.width(8.dp))
                 if (showRecentAppsLabel) {
+
                     Text(
                         "Recent apps",
                         color = taskbarForeground.copy(alpha = .78f),
