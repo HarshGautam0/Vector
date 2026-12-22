@@ -207,149 +207,151 @@ fun BoxScope.WindowsSnapOverlay(
 
 @Composable
 private fun WorkspacePane(
-index: Int,
-selectedTool: String,
-onSelectTool: (String) -> Unit,
-context: Context,
-apps: List,
-panelColor: Color,
-textColor: Color,
-accent: Color,
-modifier: Modifier
+    index: Int,
+    selectedTool: String,
+    onSelectTool: (String) -> Unit,
+    context: Context,
+    apps: List<ExtraAppItem>,
+    panelColor: Color,
+    textColor: Color,
+    accent: Color,
+    modifier: Modifier
 ) {
-var menuExpanded by remember { mutableStateOf(false) }
-val tools = listOf("Web Search", "Notes", "Calculator", "Quick Apps")
-Surface(
-modifier = modifier,
-shape = RoundedCornerShape(14.dp),
-color = panelColor.copy(alpha = 0.94f),
-border = androidx.compose.foundation.BorderStroke(1.5.dp, accent.copy(alpha = 0.6f)),
-shadowElevation = 6.dp
-) {
-Column(Modifier.fillMaxSize().padding(8.dp)) {
-// Window Title Bar with Tool Switcher
-Row(
-Modifier
-.fillMaxWidth()
-.background(accent.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
-.clickable { menuExpanded = true }
-.padding(horizontal = 8.dp, vertical = 4.dp),
-verticalAlignment = Alignment.CenterVertically,
-horizontalArrangement = Arrangement.SpaceBetween
-) {
-Text("Window ${index + 1}: $selectedTool", color = textColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-Icon(Icons.Default.ArrowDropDown, contentDescription = "Switch tool", tint = textColor, modifier = Modifier.size(18.dp))
-DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-tools.forEach { tool ->
-DropdownMenuItem(text = { Text(tool) }, onClick = { menuExpanded = false; onSelectTool(tool) })
+    var menuExpanded by remember { mutableStateOf(false) }
+    val tools = listOf("Web Search", "Notes", "Calculator", "Quick Apps")
+
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = panelColor.copy(alpha = 0.94f),
+        border = androidx.compose.foundation.BorderStroke(1.5.dp, accent.copy(alpha = 0.6f)),
+        shadowElevation = 6.dp
+    ) {
+        Column(Modifier.fillMaxSize().padding(8.dp)) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(accent.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
+                    .clickable { menuExpanded = true }
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Window ${index + 1}: $selectedTool", color = textColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Icon(Icons.Default.ArrowDropDown, contentDescription = "Switch tool", tint = textColor, modifier = Modifier.size(18.dp))
+                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    tools.forEach { tool ->
+                        DropdownMenuItem(text = { Text(tool) }, onClick = { menuExpanded = false; onSelectTool(tool) })
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(6.dp))
+
+            when (selectedTool) {
+                "Notes" -> {
+                    var paneNote by remember { mutableStateOf("") }
+                    OutlinedTextField(
+                        value = paneNote,
+                        onValueChange = { paneNote = it },
+                        modifier = Modifier.fillMaxSize(),
+                        placeholder = { Text("Type notes here...", fontSize = 11.sp) }
+                    )
+                }
+                "Calculator" -> {
+                    var expr by remember { mutableStateOf("") }
+                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                        Text(expr.ifEmpty { "0" }, color = textColor, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.End)
+                        listOf(listOf("7","8","9","/"), listOf("4","5","6","*"), listOf("1","2","3","-"), listOf("C","0","=","+")).forEach { row ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                row.forEach { btn ->
+                                    Box(
+                                        Modifier
+                                            .weight(1f)
+                                            .background(accent.copy(alpha = 0.2f), RoundedCornerShape(6.dp))
+                                            .clickable {
+                                                when (btn) {
+                                                    "C" -> expr = ""
+                                                    "=" -> expr = evalSimpleMath(expr)
+                                                    else -> expr += btn
+                                                }
+                                            }
+                                            .padding(vertical = 4.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(btn, color = textColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                "Quick Apps" -> {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        apps.take(12).forEach { app ->
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        context.packageManager.getLaunchIntentForPackage(app.packageName)?.let {
+                                            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            runCatching { context.startActivity(it) }
+                                        }
+                                    }
+                                    .padding(vertical = 4.dp, horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(app.name, color = textColor, fontSize = 12.sp, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+                else -> {
+                    var query by remember { mutableStateOf("") }
+                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            placeholder = { Text("Search Google...", fontSize = 11.sp) }
+                        )
+                        Button(
+                            onClick = {
+                                if (query.isNotBlank()) {
+                                    val url = "https://google.com" + URLEncoder.encode(query.trim(), "UTF-8")
+                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = accent)
+                        ) {
+                            Text("Search", fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
-}
-}
-Spacer(Modifier.height(6.dp))
-// Pane Content
-when (selectedTool) {
-"Notes" -> {
-var paneNote by remember { mutableStateOf("") }
-OutlinedTextField(
-value = paneNote,
-onValueChange = { paneNote = it },
-modifier = Modifier.fillMaxSize(),
-placeholder = { Text("Type notes here...", fontSize = 11.sp) }
-)
-}
-"Calculator" -> {
-var expr by remember { mutableStateOf("") }
-Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-Text(expr.ifEmpty { "0" }, color = textColor, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.End)
-listOf(listOf("7","8","9","/"), listOf("4","5","6","*"), listOf("1","2","3","-"), listOf("C","0","=","+")).forEach { row ->
-Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-row.forEach { btn ->
-Box(
-Modifier
-.weight(1f)
-.background(accent.copy(alpha = 0.2f), RoundedCornerShape(6.dp))
-.clickable {
-when (btn) {
-"C" -> expr = ""
-"=" -> expr = evalSimpleMath(expr)
-else -> expr += btn
-}
-}
-.padding(vertical = 4.dp),
-contentAlignment = Alignment.Center
-) {
-Text(btn, color = textColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-}
-}
-}
-}
-}
-}
-"Quick Apps" -> {
-Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-apps.take(12).forEach { app ->
-Row(
-Modifier
-.fillMaxWidth()
-.clickable {
-context.packageManager.getLaunchIntentForPackage(app.packageName)?.let {
-it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-runCatching { context.startActivity(it) }
-}
-}
-.padding(vertical = 4.dp, horizontal = 4.dp),
-verticalAlignment = Alignment.CenterVertically
-) {
-Text(app.name, color = textColor, fontSize = 12.sp, maxLines = 1)
-}
-}
-}
-}
-else -> { // Web Search
-var query by remember { mutableStateOf("") }
-Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-OutlinedTextField(
-value = query,
-onValueChange = { query = it },
-modifier = Modifier.fillMaxWidth(),
-singleLine = true,
-placeholder = { Text("Search Google...", fontSize = 11.sp) }
-)
-Button(
-onClick = {
-if (query.isNotBlank()) {
-val url = "google.com" + URLEncoder.encode(query.trim(), "UTF-8")
-runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-}
-},
-modifier = Modifier.fillMaxWidth(),
-colors = ButtonDefaults.buttonColors(containerColor = accent)
-) {
-Text("Search", fontSize = 12.sp)
-}
-}
-}
-}
-}
-}
-}
+
 private fun evalSimpleMath(input: String): String {
-return try {
-val clean = input.replace(" ", "")
-val ops = listOf('+', '-', '', '/')
-val op = clean.firstOrNull { it in ops && clean.indexOf(it) > 0 } ?: return clean
-val idx = clean.indexOf(op)
-val a = clean.substring(0, idx).toDouble()
-val b = clean.substring(idx + 1).toDouble()
-val res = when (op) {
-'+' -> a + b
-'-' -> a - b
-'' -> a * b
-'/' -> if (b != 0.0) a / b else return "Error"
-else -> return clean
-}
-res.toString().removeSuffix(".0")
-} catch (_: Exception) {
-"Error"
-}
+    return try {
+        val clean = input.replace(" ", "")
+        val ops = listOf("+", "-", "*", "/")
+        val op = ops.firstOrNull { clean.indexOf(it) > 0 } ?: return clean
+        val idx = clean.indexOf(op)
+        val a = clean.substring(0, idx).toDouble()
+        val b = clean.substring(idx + 1).toDouble()
+        val res = when (op) {
+            "+" -> a + b
+            "-" -> a - b
+            "*" -> a * b
+            "/" -> if (b != 0.0) a / b else return "Error"
+            else -> return clean
+        }
+        res.toString().removeSuffix(".0")
+    } catch (_: Exception) {
+        "Error"
+    }
 }
