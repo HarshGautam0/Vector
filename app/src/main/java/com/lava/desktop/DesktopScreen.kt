@@ -1196,48 +1196,108 @@ private fun SettingsPanel(
                 VisibilityRow("Show Photo Frame on home screen", photoVisible, onPhoto, textColor)
                 OutlinedButton(onClick = onChoosePhoto, colors = ButtonDefaults.outlinedButtonColors(contentColor = textColor)) {
                     Icon(Icons.Default.Photo, null); Spacer(Modifier.width(7.dp)); Text("Choose Photo Frame image")
-                }
+@Composable
+private fun StartMenu(
+    modifier: Modifier, apps: List<InstalledApp>, searchText: String, onSearch: (String) -> Unit,
+    onLaunch: (InstalledApp) -> Unit, onAddDesktop: (String) -> Unit,
+    panelColor: Color, textColor: Color, accent: Color
+) {
+    Surface(modifier, shape = RoundedCornerShape(22.dp), color = panelColor, shadowElevation = 20.dp) {
+        Column(Modifier.padding(16.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Start", color = textColor, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             }
-            "Personalization" -> {
-                Text("Themes", color = textColor, fontWeight = FontWeight.SemiBold)
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    DesktopThemes.forEachIndexed { index, item ->
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).clickable { onTheme(index) },
-                            color = if (themeIndex == index) accent.copy(alpha = .22f) else Color.Transparent,
-                            shape = RoundedCornerShape(9.dp),
-                            border = androidx.compose.foundation.BorderStroke(
-                                if (themeIndex == index) 2.dp else 1.dp,
-                                if (themeIndex == index) accent else textColor.copy(alpha = .28f)
-                            )
-                        ) {
-                            Text((if (themeIndex == index) "✓  " else "") + item.name,
-                                color = textColor, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
-                        }
+            OutlinedTextField(searchText, onSearch, Modifier.fillMaxWidth(), placeholder = { Text("Search apps", color = textColor.copy(alpha = .7f)) },
+                leadingIcon = { Icon(Icons.Default.Search, null, tint = textColor) }, singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = textColor, unfocusedTextColor = textColor,
+                    focusedLabelColor = accent, unfocusedLabelColor = textColor.copy(alpha = .75f), cursorColor = accent,
+                    focusedBorderColor = accent, unfocusedBorderColor = textColor.copy(alpha = .45f)))
+            Spacer(Modifier.height(10.dp))
+            Text("All apps", color = textColor, fontWeight = FontWeight.Bold)
+            val filtered = apps.filter { it.name.contains(searchText, true) }
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 76.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 180.dp, max = 420.dp),
+                contentPadding = PaddingValues(vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                gridItems(filtered, key = { it.packageName }) { app ->
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onLaunch(app) }
+                            .pointerInput(app.packageName) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragEnd = { onAddDesktop(app.packageName) },
+                                    onDrag = { change, _ -> change.consume() }
+                                )
+                            }.padding(vertical = 8.dp, horizontal = 3.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Image(app.icon, app.name, Modifier.size(42.dp))
+                        Text(app.name, color = textColor, fontSize = 11.sp, maxLines = 2,
+                            textAlign = TextAlign.Center, modifier = Modifier.padding(top = 5.dp))
                     }
                 }
-                Text("Accent color", color = textColor, fontWeight = FontWeight.SemiBold)
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.horizontalScroll(rememberScrollState())
-                ) {
-                    AccentChoices.forEachIndexed { index, color ->
-                        Box(
-                            Modifier
-                                .size(29.dp)
-                                .clip(CircleShape)
-                                .background(color)
-                                .border(1.dp, textColor.copy(alpha = .72f), CircleShape)
-                                .then(if (accentIndex == index) Modifier.border(3.dp, readableOn(color), CircleShape) else Modifier)
-                                .clickable { onAccent(index) }
-                        )
-                    }
-                }
             }
+            if (filtered.isEmpty()) Text("No apps found", color = textColor, modifier = Modifier.padding(12.dp))
+            HorizontalDivider(Modifier.padding(top = 8.dp))
+            Text("Long-press an app and drag it onto the desktop to create a shortcut.",
+                color = textColor.copy(alpha = .72f), fontSize = 10.sp, modifier = Modifier.padding(top = 7.dp))
         }
     }
 }
+
+@Composable
+private fun VisibilityRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, textColor: Color) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = textColor, modifier = Modifier.weight(1f))
+        Switch(checked, onChange)
+    }
+}
+
+@Composable
+private fun SimplePanel(
+    title: String, modifier: Modifier, panelColor: Color, textColor: Color,
+    onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit
+) {
+    Surface(modifier, shape = RoundedCornerShape(20.dp), color = panelColor, shadowElevation = 18.dp) {
+        Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(title, color = textColor, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Close", tint = textColor) }
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+private fun CalendarContent(now: Long, textColor: Color) {
+    val date = Date(now)
+    Text(SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(date), color = textColor, fontSize = 16.sp)
+    val month = SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(date)
+    Text(month, color = textColor, fontWeight = FontWeight.Bold)
+    val cal = java.util.Calendar.getInstance().apply { time = date; set(java.util.Calendar.DAY_OF_MONTH, 1) }
+    val firstDay = (cal.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7
+    val days = cal.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+    listOf("M","T","W","T","F","S","S").chunked(7).forEach { row ->
+        Row(Modifier.fillMaxWidth()) { row.forEach { Text(it, Modifier.weight(1f), color = textColor, textAlign = TextAlign.Center) } }
+    }
+    val cells = List(firstDay) { 0 } + (1..days).toList()
+    cells.chunked(7).forEach { week ->
+        Row(Modifier.fillMaxWidth()) {
+            week.forEach { day ->
+                Box(Modifier.weight(1f).padding(3.dp).aspectRatio(1f).clip(CircleShape)
+                    .background(if (day == cal.get(java.util.Calendar.DAY_OF_MONTH)) AccentBlue else Color.Transparent),
+                    contentAlignment = Alignment.Center) {
+                    if (day != 0) Text("$day", color = if (day == cal.get(java.util.Calendar.DAY_OF_MONTH)) Color.White else textColor, fontSize = 12.sp)
+                }
+            }
+            repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
 
 @Composable
 private fun MovableWidget(
