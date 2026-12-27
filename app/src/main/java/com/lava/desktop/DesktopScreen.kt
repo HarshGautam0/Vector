@@ -1131,3 +1131,352 @@ private fun SettingsPanel(
     }
 }
 
+@Composable
+private fun SettingsPanel(
+    modifier: Modifier, themeIndex: Int, accentIndex: Int, welcomeName: String,
+    photoVisible: Boolean,
+    onTheme: (Int) -> Unit, onAccent: (Int) -> Unit, onName: (String) -> Unit,
+    onWallpaper: () -> Unit, onLockScreenWallpaper: () -> Unit,
+    onChoosePhoto: () -> Unit, onRemoveWallpaper: () -> Unit, hasWallpaper: Boolean,
+    taskbarTransparent: Boolean, taskbarAccentMode: Boolean,
+    onTaskbarTransparent: (Boolean) -> Unit, onTaskbarAccentMode: (Boolean) -> Unit,
+    onPhoto: (Boolean) -> Unit, onClose: () -> Unit,
+    panelColor: Color, textColor: Color, accent: Color
+) {
+    var selectedSection by remember { mutableStateOf("Taskbar") }
+    SimplePanel("Desktop settings", modifier, panelColor, textColor, onClose = onClose) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("Taskbar", "Home Screen", "Personalization").forEach { section ->
+                FilterChip(
+                    selected = selectedSection == section,
+                    onClick = { selectedSection = section },
+                    label = { Text(section, fontSize = 11.sp) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = textColor.copy(alpha = .07f),
+                        labelColor = textColor,
+                        selectedContainerColor = accent,
+                        selectedLabelColor = readableOn(accent),
+                        disabledLabelColor = textColor.copy(alpha = .45f)
+                    )
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        when (selectedSection) {
+            "Taskbar" -> {
+                Text("Taskbar appearance", color = textColor, fontWeight = FontWeight.SemiBold)
+                VisibilityRow("Transparent / glass taskbar", taskbarTransparent, onTaskbarTransparent, textColor)
+                VisibilityRow("Use accent color", taskbarAccentMode, onTaskbarAccentMode, textColor)
+                Text("The taskbar stays clean: only the Windows Start button and this pencil editor remain. Apps and system tools are kept out of the taskbar.",
+                    color = textColor.copy(alpha = .78f), fontSize = 11.sp)
+            }
+            "Home Screen" -> {
+                Text("Home screen", color = textColor, fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(welcomeName, onName, Modifier.fillMaxWidth(), label = { Text("Welcome name") }, singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = textColor, unfocusedTextColor = textColor,
+                        focusedLabelColor = accent, unfocusedLabelColor = textColor.copy(alpha = .75f), cursorColor = accent,
+                        focusedBorderColor = accent, unfocusedBorderColor = textColor.copy(alpha = .45f)))
+                Button(onClick = onWallpaper, colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = readableOn(accent))) {
+                    Icon(Icons.Default.Wallpaper, null); Spacer(Modifier.width(7.dp)); Text("Choose wallpaper")
+                }
+                LockScreenWallpaperButton(
+                    onLaunchPicker = onLockScreenWallpaper,
+                    accent = accent,
+                    contentColor = readableOn(accent)
+                )
+                if (hasWallpaper) {
+                    OutlinedButton(onClick = onRemoveWallpaper, colors = ButtonDefaults.outlinedButtonColors(contentColor = textColor)) {
+                        Icon(Icons.Default.Delete, null); Spacer(Modifier.width(7.dp)); Text("Remove wallpaper")
+                    }
+                }
+                HorizontalDivider(color = textColor.copy(alpha = .22f))
+                Text("Photo Frame", color = textColor, fontWeight = FontWeight.SemiBold)
+                Text("Choose a photo for a separate frame on your home screen. This is independent of your wallpaper.",
+                    color = textColor.copy(alpha = .78f), fontSize = 11.sp)
+                VisibilityRow("Show Photo Frame on home screen", photoVisible, onPhoto, textColor)
+                OutlinedButton(onClick = onChoosePhoto, colors = ButtonDefaults.outlinedButtonColors(contentColor = textColor)) {
+                    Icon(Icons.Default.Photo, null); Spacer(Modifier.width(7.dp)); Text("Choose Photo Frame image")
+                }
+            }
+            "Personalization" -> {
+                Text("Themes", color = textColor, fontWeight = FontWeight.SemiBold)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    DesktopThemes.forEachIndexed { index, item ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).clickable { onTheme(index) },
+                            color = if (themeIndex == index) accent.copy(alpha = .22f) else Color.Transparent,
+                            shape = RoundedCornerShape(9.dp),
+                            border = androidx.compose.foundation.BorderStroke(
+                                if (themeIndex == index) 2.dp else 1.dp,
+                                if (themeIndex == index) accent else textColor.copy(alpha = .28f)
+                            )
+                        ) {
+                            Text((if (themeIndex == index) "✓  " else "") + item.name,
+                                color = textColor, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                        }
+                    }
+                }
+                Text("Accent color", color = textColor, fontWeight = FontWeight.SemiBold)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                ) {
+                    AccentChoices.forEachIndexed { index, color ->
+                        Box(
+                            Modifier
+                                .size(29.dp)
+                                .clip(CircleShape)
+                                .background(color)
+                                .border(1.dp, textColor.copy(alpha = .72f), CircleShape)
+                                .then(if (accentIndex == index) Modifier.border(3.dp, readableOn(color), CircleShape) else Modifier)
+                                .clickable { onAccent(index) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MovableWidget(
+    keyName: String, initial: Offset, maxX: Float, maxY: Float,
+    onMove: (Offset) -> Unit,
+    onDragStart: () -> Unit = {},
+    onDragEnd: (Offset) -> Unit = {},
+    resizable: Boolean = true,
+    initialWidth: Float? = null,
+    initialHeight: Float? = null,
+    onResize: ((Float, Float) -> Unit)? = null,
+    onResizeFinished: ((Float, Float) -> Unit)? = null,
+    resolvePosition: ((Offset) -> Offset)? = null,
+    content: @Composable () -> Unit
+) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("lava_desktop_prefs", Context.MODE_PRIVATE) }
+    var position by remember(keyName) { mutableStateOf(initial) }
+    var showResizeHandles by remember(keyName) { mutableStateOf(false) }
+    var interactionToken by remember(keyName) { mutableIntStateOf(0) }
+    var measuredSize by remember(keyName) { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    var savedWidth by remember(keyName) {
+        mutableStateOf(initialWidth ?: prefs.getFloat("widget_${keyName}_width", -1f).takeIf { it > 0f })
+    }
+    var savedHeight by remember(keyName) {
+        mutableStateOf(initialHeight ?: prefs.getFloat("widget_${keyName}_height", -1f).takeIf { it > 0f })
+    }
+    val density = LocalDensity.current.density
+    LaunchedEffect(initial) { position = initial }
+    LaunchedEffect(showResizeHandles, interactionToken) {
+        if (showResizeHandles) {
+            delay(2200)
+            showResizeHandles = false
+        }
+    }
+
+    val resizeModifier = if (resizable && savedWidth != null && savedHeight != null) {
+        Modifier.size(savedWidth!!.dp, savedHeight!!.dp)
+    } else Modifier
+
+    Box(
+        Modifier
+            .offset(position.x.dp, position.y.dp)
+            .then(resizeModifier)
+            .onSizeChanged { measuredSize = it }
+            .pointerInput(keyName, maxX, maxY) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = {
+                        if (resizable) {
+                            showResizeHandles = true
+                            interactionToken++
+                        }
+                        onDragStart()
+                    },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        position = Offset(
+                            (position.x + dragAmount.x / density).coerceIn(0f, maxX.coerceAtLeast(0f)),
+                            (position.y + dragAmount.y / density).coerceIn(0f, maxY.coerceAtLeast(0f))
+                        )
+                        if (resizable) interactionToken++
+                    },
+                    onDragEnd = {
+                        val resolved = if (position.y <= 76f) position else (resolvePosition?.invoke(position) ?: position)
+                        position = resolved
+                        onMove(resolved)
+                        onDragEnd(resolved)
+                    },
+                    onDragCancel = {
+                        val resolved = resolvePosition?.invoke(position) ?: position
+                        position = resolved
+                        onMove(resolved)
+                        onDragEnd(resolved)
+                    }
+                )
+            }
+    ) {
+        if (resizable) {
+            val hasSavedSize = savedWidth != null && savedHeight != null
+            SubcomposeLayout(
+                Modifier.then(if (hasSavedSize) Modifier.fillMaxSize() else Modifier)
+            ) { constraints ->
+                val placeable = subcompose("widget-content", content).first().measure(Constraints())
+                val targetWidth = if (hasSavedSize) constraints.maxWidth else placeable.width
+                val targetHeight = if (hasSavedSize) constraints.maxHeight else placeable.height
+                layout(targetWidth, targetHeight) {
+                    placeable.placeWithLayer(0, 0) {
+                        scaleX = if (placeable.width > 0) targetWidth.toFloat() / placeable.width else 1f
+                        scaleY = if (placeable.height > 0) targetHeight.toFloat() / placeable.height else 1f
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+                    }
+                }
+            }
+        } else {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun DesktopAppShortcut(app: InstalledApp, compact: Boolean, onClick: () -> Unit) {
+    Column(Modifier.width(if (compact) 66.dp else 78.dp)
+        .clickable { onClick() }.padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Image(app.icon, app.name, Modifier.size(if (compact) 34.dp else 42.dp))
+        Text(app.name, color = Color.White, fontSize = 10.sp, maxLines = 2, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun WindowsStartButton(onClick: () -> Unit) {
+    Canvas(Modifier.size(43.dp).clickable(onClick = onClick).padding(10.dp)) {
+        val gap = size.minDimension * .09f
+        val w = (size.width - gap) / 2f
+        val h = (size.height - gap) / 2f
+        drawRect(Color(0xFFF35325), Offset(0f, 0f), androidx.compose.ui.geometry.Size(w, h))
+        drawRect(Color(0xFF81BC06), Offset(w + gap, 0f), androidx.compose.ui.geometry.Size(w, h))
+        drawRect(Color(0xFF05A6F0), Offset(0f, h + gap), androidx.compose.ui.geometry.Size(w, h))
+        drawRect(Color(0xFFFFBA08), Offset(w + gap, h + gap), androidx.compose.ui.geometry.Size(w, h))
+    }
+}
+
+private fun formatDuration(milliseconds: Long): String {
+    val totalSeconds = (milliseconds.coerceAtLeast(0L) / 1000L)
+    val minutes = totalSeconds / 60L
+    val seconds = totalSeconds % 60L
+    val tenths = (milliseconds.coerceAtLeast(0L) % 1000L) / 100L
+    return String.format(Locale.getDefault(), "%02d:%02d.%d", minutes, seconds, tenths)
+}
+
+@Composable
+private fun AppTaskbarButton(
+    app: InstalledApp,
+    onClick: () -> Unit,
+    onRemove: () -> Unit,
+    foreground: Color,
+    accent: Color
+) {
+    val context = LocalContext.current
+    var menuExpanded by remember(app.packageName) { mutableStateOf(false) }
+    Box {
+        Box(
+            Modifier.size(43.dp).pointerInput(app.packageName) {
+                detectTapGestures(
+                    onTap = { onClick() },
+                    onLongPress = { menuExpanded = true }
+                )
+            },
+            contentAlignment = Alignment.Center
+        ) {
+            Image(app.icon, app.name, Modifier.size(25.dp))
+        }
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+            modifier = Modifier.background(MaterialTheme.colorScheme.surface)
+        ) {
+            DropdownMenuItem(
+                text = { Text("App info / Uninstall", color = MaterialTheme.colorScheme.onSurface) },
+                onClick = {
+                    menuExpanded = false
+                    openSafeAppInfo(context, app.packageName)
+                },
+                leadingIcon = { Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            )
+            DropdownMenuItem(
+                text = { Text("Remove from taskbar", color = MaterialTheme.colorScheme.onSurface) },
+                onClick = {
+                    menuExpanded = false
+                    onRemove()
+                },
+                leadingIcon = { Icon(Icons.Default.RemoveCircleOutline, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            )
+        }
+    }
+}
+
+@Suppress("DEPRECATION")
+private fun resolveDeviceCity(context: Context): String? {
+    return try {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return null
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val location = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+            .firstNotNullOfOrNull { provider ->
+                try { manager.getLastKnownLocation(provider) } catch (_: SecurityException) { null }
+            } ?: return null
+        val geocoder = Geocoder(context, Locale.getDefault())
+        val address = geocoder.getFromLocation(location.latitude, location.longitude, 1)?.firstOrNull()
+        address?.locality ?: address?.subAdminArea ?: address?.adminArea
+    } catch (_: Exception) {
+        null
+    }
+}
+
+private suspend fun fetchCurrentWeather(city: String): String = withContext(Dispatchers.IO) {
+    val encoded = URLEncoder.encode(city.trim(), "UTF-8")
+    val geo = requestJson("https://open-meteo.com")
+    val result = geo.optJSONArray("results")?.optJSONObject(0)
+        ?: throw IllegalArgumentException("City not found")
+    val latitude = result.getDouble("latitude")
+    val longitude = result.getDouble("longitude")
+    val place = result.optString("name", city)
+    val forecast = requestJson("https://open-meteo.com")
+    val current = forecast.getJSONObject("current")
+    val temp = current.optDouble("temperature_2m")
+    val feels = current.optDouble("apparent_temperature")
+    val humidity = current.optInt("relative_humidity_2m")
+    val wind = current.optDouble("wind_speed_10m")
+    val code = current.optInt("weather_code")
+    val condition = when (code) {
+        0 -> "Clear sky"
+        1, 2 -> "Mainly clear / partly cloudy"
+        3 -> "Overcast"
+        45, 48 -> "Fog"
+        in 51..67 -> "Drizzle or rain"
+        in 71..77 -> "Snow"
+        in 80..82 -> "Rain showers"
+        in 95..99 -> "Thunderstorm"
+        else -> "Current conditions"
+    }
+    "$place: ${temp.toInt()}°C, $condition\nFeels like ${feels.toInt()}°C · Humidity $humidity% · Wind ${wind.toInt()} km/h"
+}
+
+private fun requestJson(urlString: String): JSONObject {
+    val connection = URL(urlString).openConnection() as HttpURLConnection
+    connection.connectTimeout = 10000
+    connection.readTimeout = 10000
+    connection.requestMethod = "GET"
+    return try {
+        connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
+    } finally {
+        connection.disconnect()
+    }
+}
+
+private fun readBatteryPercent(context: Context): Int {
+    return try {
+        val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = intent?.getIntExtra("level", -1) ?: -1
+        val scale = intent?.getIntExtra("scale", -1) ?: -1
+        if (level >= 0 && scale > 0) (level * 100 / scale) else -1
+    } catch (_: Exception) { -1 }
+}
