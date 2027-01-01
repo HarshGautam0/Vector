@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://android.com">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
@@ -16,35 +16,20 @@
 
     <application
         android:allowBackup="true"
+        android:icon="@android:drawable/sym_def_app_icon"
         android:label="Vector"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
-        <!-- Main App Entry: Shows Vector in the installed apps drawer -->
         <activity
-            android:name=".MainActivity"
+            android:name="com.lava.desktop.MainActivity"
             android:exported="true"
-            android:launchMode="singleTask"
-            android:screenOrientation="unspecified"
-            android:stateNotNeeded="true">
+            android:screenOrientation="unspecified">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <!-- Home Launcher Entry: Keeps Vector available as a Home screen without hiding the app icon -->
-        <activity-alias
-            android:name=".HomeAlias"
-            android:exported="true"
-            android:label="Vector"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.HOME" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-        </activity-alias>
 
     </application>
 </manifest>
