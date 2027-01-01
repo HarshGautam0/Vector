@@ -5,10 +5,10 @@
 **A sleek, Windows-inspired desktop workspace and custom Android launcher built with Jetpack Compose.**
 
 <p>
-  <img src="https://shields.io" alt="Android" />
-  <img src="https://shields.io" alt="Kotlin" />
-  <img src="https://shields.io" alt="Jetpack Compose" />
-  <img src="https://shields.io" alt="API 26+" />
+  <kbd>🤖 Android 8.0+ (API 26)</kbd> &nbsp;
+  <kbd>🟣 Kotlin 100%</kbd> &nbsp;
+  <kbd>🎨 Jetpack Compose</kbd> &nbsp;
+  <kbd>🪟 Dual Desktops</kbd>
 </p>
 
 *Transform your Android tablet or phone into a dual-workspace desktop with a floating taskbar, resizable native widgets, custom photo frames, and zero-overlap grid management.*
