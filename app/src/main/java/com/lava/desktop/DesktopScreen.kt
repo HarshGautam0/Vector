@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -156,28 +157,39 @@ fun DesktopScreen() {
     val scope = rememberCoroutineScope()
     val appWidgetManager = remember { AppWidgetManager.getInstance(context) }
     val appWidgetHost = remember { AppWidgetHost(context, 0x564543) }
-   var nativeWidgetIds by remember {
-    mutableStateOf<List<Int>>(
-        prefs.getStringSet("native_widget_ids", emptySet())
-            ?.mapNotNull { it.toIntOrNull() }
-            ?: emptyList()
-    )
-}
+   
+        LaunchedEffect(Unit) { DesktopWorkspaceManager.ensureMigrated(prefs) }
+    val launchLockScreenPicker = rememberLockScreenWallpaperLauncher()
+
+    var currentDesktop by remember { mutableIntStateOf(prefs.getInt("current_desktop", 1)) }
+    var desktopPackages by remember { mutableStateOf(DesktopWorkspaceManager.getDesktopApps(prefs, currentDesktop)) }
+    var openedAppPackages by remember { mutableStateOf(DesktopWorkspaceManager.getOpenedApps(prefs, currentDesktop)) }
+    var pinnedPackages by remember { mutableStateOf(DesktopWorkspaceManager.getPinnedApps(prefs, currentDesktop)) }
+    var nativeWidgetIds by remember { mutableStateOf(DesktopWorkspaceManager.getWidgetIds(prefs, currentDesktop)) }
+    var nativeWidgetWidths by remember { mutableStateOf(DesktopWorkspaceManager.getWidgetWidths(prefs, currentDesktop)) }
+    var nativeWidgetHeights by remember { mutableStateOf(DesktopWorkspaceManager.getWidgetHeights(prefs, currentDesktop)) }
+    var photoVisible by remember { mutableStateOf(DesktopWorkspaceManager.getPhotoVisible(prefs, currentDesktop)) }
+    var photoUri by remember { mutableStateOf(DesktopWorkspaceManager.getPhotoUri(prefs, currentDesktop)) }
+    var wallpaperUri by remember { mutableStateOf(DesktopWorkspaceManager.getWallpaperUri(prefs, currentDesktop)) }
+    var noteText by remember { mutableStateOf(DesktopWorkspaceManager.getNote(prefs, currentDesktop)) }
+
+    LaunchedEffect(currentDesktop) {
+        desktopPackages = DesktopWorkspaceManager.getDesktopApps(prefs, currentDesktop)
+        openedAppPackages = DesktopWorkspaceManager.getOpenedApps(prefs, currentDesktop)
+        pinnedPackages = DesktopWorkspaceManager.getPinnedApps(prefs, currentDesktop)
+        nativeWidgetIds = DesktopWorkspaceManager.getWidgetIds(prefs, currentDesktop)
+        nativeWidgetWidths = DesktopWorkspaceManager.getWidgetWidths(prefs, currentDesktop)
+        nativeWidgetHeights = DesktopWorkspaceManager.getWidgetHeights(prefs, currentDesktop)
+        photoVisible = DesktopWorkspaceManager.getPhotoVisible(prefs, currentDesktop)
+        photoUri = DesktopWorkspaceManager.getPhotoUri(prefs, currentDesktop)
+        wallpaperUri = DesktopWorkspaceManager.getWallpaperUri(prefs, currentDesktop)
+        noteText = DesktopWorkspaceManager.getNote(prefs, currentDesktop)
+    }
+
     var pendingWidgetId by remember { mutableIntStateOf(-1) }
     var pendingWidgetProvider by remember { mutableStateOf<AppWidgetProviderInfo?>(null) }
     var showWidgetProviderPicker by remember { mutableStateOf(false) }
     var availableWidgetProviders by remember { mutableStateOf<List<AppWidgetProviderInfo>>(emptyList()) }
-    var nativeWidgetWidths by remember {
-        mutableStateOf(prefs.getStringSet("native_widget_widths", emptySet()).orEmpty().mapNotNull { entry ->
-            val parts = entry.split("="); if (parts.size == 2) parts[0].toIntOrNull()?.let { id -> id to (parts[1].toIntOrNull() ?: 220) } else null
-        }.toMap())
-    }
-    var nativeWidgetHeights by remember {
-        mutableStateOf(prefs.getStringSet("native_widget_heights", emptySet()).orEmpty().mapNotNull { entry ->
-            val parts = entry.split("="); if (parts.size == 2) parts[0].toIntOrNull()?.let { id -> id to (parts[1].toIntOrNull() ?: 150) } else null
-        }.toMap())
-    }
-
     var openPanel by remember { mutableStateOf<DesktopPanel?>(null) }
     var draggingShortcut by remember { mutableStateOf(false) }
     var activeNativeWidgetId by remember { mutableStateOf<Int?>(null) }
@@ -187,27 +199,10 @@ fun DesktopScreen() {
         if (activeNativeWidgetId == selectedId) activeNativeWidgetId = null
     }
     var searchText by remember { mutableStateOf("") }
-    var noteText by remember { mutableStateOf(prefs.getString("note", "") ?: "") }
     var welcomeName by remember { mutableStateOf(prefs.getString("welcome_name", "Welcome") ?: "Welcome") }
     var city by remember { mutableStateOf(prefs.getString("weather_city", "Muzaffarnagar") ?: "Muzaffarnagar") }
     var weatherText by remember { mutableStateOf(prefs.getString("weather_text", "Set your city and fetch current weather") ?: "") }
     var weatherBusy by remember { mutableStateOf(false) }
-    var weatherVisible by remember { mutableStateOf(false) }
-    var calendarVisible by remember { mutableStateOf(false) }
-    var notesVisible by remember { mutableStateOf(false) }
-    var calculatorVisible by remember { mutableStateOf(false) }
-    var analogVisible by remember { mutableStateOf(false) }
-    var analogFaceStyle by remember { mutableStateOf(prefs.getString("analog_face_style", "Numbers") ?: "Numbers") }
-    var googleSearchVisible by remember { mutableStateOf(false) }
-    var chromeSearchVisible by remember { mutableStateOf(false) }
-    var googleSearchText by remember { mutableStateOf("") }
-    var chromeSearchText by remember { mutableStateOf("") }
-    var digitalVisible by remember { mutableStateOf(false) }
-    var musicVisible by remember { mutableStateOf(false) }
-    var photoVisible by remember { mutableStateOf(prefs.getBoolean("photo_visible", false)) }
-    var stopwatchVisible by remember { mutableStateOf(false) }
-    var timerVisible by remember { mutableStateOf(false) }
-    var photoUri by remember { mutableStateOf(prefs.getString("photo_uri", null)) }
     var musicUri by remember { mutableStateOf(prefs.getString("music_uri", null)) }
     var stopwatchRunning by remember { mutableStateOf(false) }
     var stopwatchStartedAt by remember { mutableLongStateOf(0L) }
@@ -217,60 +212,11 @@ fun DesktopScreen() {
     var timerRunning by remember { mutableStateOf(false) }
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var musicPlaying by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        prefs.edit()
-            .putBoolean("weather_visible", false)
-            .putBoolean("calendar_visible", false)
-            .putBoolean("notes_visible", false)
-            .putBoolean("calculator_visible", false)
-            .putBoolean("analog_visible", false)
-            .putBoolean("google_search_visible", false)
-            .putBoolean("chrome_search_visible", false)
-            .putBoolean("digital_visible", false)
-            .putBoolean("music_visible", false)
-            .putBoolean("stopwatch_visible", false)
-            .putBoolean("timer_visible", false)
-            .apply()
-    }
-
-    LaunchedEffect(Unit) {
-        if (!prefs.getBoolean("widget_defaults_reset_v2", false)) {
-            prefs.edit().putBoolean("weather_visible", false).putBoolean("clock_visible", false)
-                .putBoolean("calendar_visible", false).putBoolean("notes_visible", false)
-                .putBoolean("calculator_visible", false).putBoolean("analog_visible", false)
-                .putBoolean("digital_visible", false).putBoolean("music_visible", false)
-                .putBoolean("photo_visible", false).putBoolean("stopwatch_visible", false)
-                .putBoolean("timer_visible", false).putBoolean("google_search_visible", false)
-                .putBoolean("chrome_search_visible", false).putBoolean("widget_defaults_reset_v2", true).apply()
-            weatherVisible = false; calendarVisible = false; notesVisible = false
-            calculatorVisible = false; analogVisible = false; digitalVisible = false; musicVisible = false
-            photoVisible = false; stopwatchVisible = false; timerVisible = false
-        }
-    }
     var themeIndex by remember { mutableIntStateOf(prefs.getInt("theme_index", 0).coerceIn(0, DesktopThemes.lastIndex)) }
     var accentIndex by remember { mutableIntStateOf(prefs.getInt("accent_index", 0).coerceIn(0, AccentChoices.lastIndex)) }
-    var wallpaperUri by remember { mutableStateOf(prefs.getString("wallpaper_uri", null)) }
-    var pinnedPackages by remember { mutableStateOf(prefs.getStringSet("pinned_apps", emptySet())?.toSet() ?: emptySet()) }
     var taskbarTransparent by remember { mutableStateOf(prefs.getBoolean("taskbar_transparent", true)) }
     var taskbarAccentMode by remember { mutableStateOf(prefs.getBoolean("taskbar_accent_mode", false)) }
-    var widgetAccentMode by remember { mutableStateOf(prefs.getBoolean("widget_accent_mode", false)) }
-    var desktopPackages by remember { mutableStateOf(prefs.getStringSet("desktop_apps", emptySet())?.toSet() ?: emptySet()) }
-    var currentDesktop by remember { mutableIntStateOf(prefs.getInt("current_desktop", 1)) }
     var splitFirstAppPkg by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(currentDesktop) {
-        val key = if (currentDesktop == 1) "desktop_apps" else "desktop_apps_2"
-        desktopPackages = prefs.getStringSet(key, emptySet())?.toSet() ?: emptySet()
-    }
-    var openedAppPackages by remember {
-
-        mutableStateOf(
-            (prefs.getString("opened_app_packages_ordered", null)
-                ?.split("|")?.filter { it.isNotBlank() }
-                ?: prefs.getStringSet("opened_app_packages", emptySet())?.toList().orEmpty())
-                .takeLast(10)
-        )
-    }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var batteryPercent by remember { mutableIntStateOf(readBatteryPercent(context)) }
     var calculatorDisplay by remember { mutableStateOf("0") }
@@ -286,20 +232,19 @@ fun DesktopScreen() {
     val wallpaperPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             wallpaperUri = uri.toString()
-            prefs.edit().putString("wallpaper_uri", wallpaperUri).apply()
-            try {
-                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (_: Exception) { }
+            DesktopWorkspaceManager.setWallpaperUri(prefs, currentDesktop, wallpaperUri)
+            try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
         }
     }
 
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             photoUri = uri.toString()
-            prefs.edit().putString("photo_uri", photoUri).apply()
+            DesktopWorkspaceManager.setPhotoUri(prefs, currentDesktop, photoUri)
             try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
         }
     }
+
     val musicPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             musicUri = uri.toString()
@@ -308,10 +253,12 @@ fun DesktopScreen() {
         }
     }
 
+
     fun saveNativeWidget(id: Int) {
         if (id >= 0 && appWidgetManager.getAppWidgetInfo(id) != null) {
             nativeWidgetIds = (nativeWidgetIds + id).distinct()
-            prefs.edit().putStringSet("native_widget_ids", nativeWidgetIds.map { it.toString() }.toSet()).apply()
+            DesktopWorkspaceManager.saveWidgetIds(prefs, currentDesktop, nativeWidgetIds)
+
         }
         pendingWidgetId = -1
         pendingWidgetProvider = null
@@ -454,7 +401,7 @@ fun DesktopScreen() {
 
     fun removeNativeWidget(id: Int) {
         nativeWidgetIds = nativeWidgetIds - id
-        prefs.edit().putStringSet("native_widget_ids", nativeWidgetIds.map { it.toString() }.toSet()).apply()
+        DesktopWorkspaceManager.saveWidgetIds(prefs, currentDesktop, nativeWidgetIds)
         appWidgetHost.deleteAppWidgetId(id)
     }
 
@@ -547,15 +494,12 @@ fun DesktopScreen() {
             else Toast.makeText(context, "No browser is available to open the search", Toast.LENGTH_LONG).show()
         }
     }
-    fun launchApp(app: InstalledApp) {
+        fun launchApp(app: InstalledApp) {
         val intent = context.packageManager.getLaunchIntentForPackage(app.packageName)
         if (intent != null) {
             closePanel()
             openedAppPackages = (openedAppPackages.filter { it != app.packageName } + app.packageName).takeLast(10)
-            prefs.edit()
-                .putString("opened_app_packages_ordered", openedAppPackages.joinToString("|"))
-                .remove("opened_app_packages")
-                .apply()
+            DesktopWorkspaceManager.saveOpenedApps(prefs, currentDesktop, openedAppPackages)
             try {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivity(intent)
@@ -566,27 +510,21 @@ fun DesktopScreen() {
     }
     fun pinApp(packageName: String) {
         pinnedPackages = pinnedPackages + packageName
-        saveSet("pinned_apps", pinnedPackages)
+        DesktopWorkspaceManager.savePinnedApps(prefs, currentDesktop, pinnedPackages)
     }
     fun unpinApp(packageName: String) {
         pinnedPackages = pinnedPackages - packageName
-        saveSet("pinned_apps", pinnedPackages)
+        DesktopWorkspaceManager.savePinnedApps(prefs, currentDesktop, pinnedPackages)
     }
     fun addDesktopApp(packageName: String) {
         if (packageName in desktopPackages) return
-        // A newly added shortcut gets its calculated free grid cell, not a stale saved location.
-        prefs.edit()
-            .remove("shortcut_${packageName}_portrait_x")
-            .remove("shortcut_${packageName}_portrait_y")
-            .remove("shortcut_${packageName}_landscape_x")
-            .remove("shortcut_${packageName}_landscape_y")
-            .apply()
-            desktopPackages = desktopPackages + packageName
-        saveSet(if (currentDesktop == 1) "desktop_apps" else "desktop_apps_2", desktopPackages)
+        DesktopWorkspaceManager.clearShortcutOffsets(prefs, currentDesktop, packageName)
+        desktopPackages = desktopPackages + packageName
+        DesktopWorkspaceManager.saveDesktopApps(prefs, currentDesktop, desktopPackages)
     }
     fun removeDesktopApp(packageName: String) {
         desktopPackages = desktopPackages - packageName
-        saveSet(if (currentDesktop == 1) "desktop_apps" else "desktop_apps_2", desktopPackages)
+        DesktopWorkspaceManager.saveDesktopApps(prefs, currentDesktop, desktopPackages)
     }
 
 
@@ -654,23 +592,66 @@ fun DesktopScreen() {
         val dockHeight = if (compact) 54.dp else 62.dp
         val sidePadding = if (compact) 10.dp else 18.dp
         val visibleDesktopApps = apps.filter { desktopPackages.contains(it.packageName) }
-        val pinnedApps = apps.filter { pinnedPackages.contains(it.packageName) }
-        val clockDefault = Offset((availableWidthPx - if (isPortrait) 160f else 190f).coerceAtLeast(8f), 18f)
-        val weatherDefault = Offset((availableWidthPx - if (isPortrait) 166f else 184f).coerceAtLeast(8f), if (isPortrait) 150f else 100f)
-        val calendarDefault = Offset(18f, if (isPortrait) (availableHeightPx - 220f).coerceAtLeast(90f) else 105f)
-        val notesDefault = Offset((availableWidthPx - 190f).coerceAtLeast(8f), (availableHeightPx - 250f).coerceAtLeast(150f))
-        val orientationKey = if (isPortrait) "portrait" else "landscape"
+                val orientationKey = if (isPortrait) "portrait" else "landscape"
+        val shortcutW = if (compact) 74f else 86f
+        val shortcutH = if (compact) 86f else 96f
 
-        fun loadOffset(key: String, fallback: Offset): Offset = Offset(
-            prefs.getFloat("${key}_${orientationKey}_x", fallback.x),
-            prefs.getFloat("${key}_${orientationKey}_y", fallback.y)
-        )
-        fun saveOffset(key: String, value: Offset) {
-            prefs.edit()
-                .putFloat("${key}_${orientationKey}_x", value.x)
-                .putFloat("${key}_${orientationKey}_y", value.y)
-                .apply()
+        fun loadOffset(key: String, fallback: Offset): Offset =
+            DesktopWorkspaceManager.loadOffset(prefs, currentDesktop, key, orientationKey, fallback)
+
+        fun saveOffset(key: String, value: Offset) =
+            DesktopWorkspaceManager.saveOffset(prefs, currentDesktop, key, orientationKey, value)
+
+        val allObstacles = remember(
+            currentDesktop, orientationKey, visibleDesktopApps, photoVisible, nativeWidgetIds,
+            nativeWidgetWidths, nativeWidgetHeights, availableWidthPx, availableHeightPx
+        ) {
+            val list = mutableListOf<DesktopBounds>()
+
+            if (photoVisible) {
+                val pPos = loadOffset("photo", Offset(170f, 110f))
+                val pW = prefs.getFloat("pinch_w_photo_d$currentDesktop", 175f)
+                val pH = prefs.getFloat("pinch_h_photo_d$currentDesktop", 125f)
+                list += DesktopBounds("photo", Rect(pPos.x, pPos.y, pPos.x + pW, pPos.y + pH))
+            }
+
+            nativeWidgetIds.forEachIndexed { idx, wId ->
+                val prov = appWidgetManager.getAppWidgetInfo(wId)
+                if (prov != null) {
+                    val defX = 12f + (idx % 2).toFloat() * (if (compact) 150f else 185f)
+                    val defY = 190f + (idx / 2) * 210f
+                    val wW = (nativeWidgetWidths[wId] ?: maxOf(prov.minWidth, if (compact) 190 else 220)).toFloat()
+                    val wH = (nativeWidgetHeights[wId] ?: maxOf(prov.minHeight, 140)).toFloat()
+                    val wPos = if (DesktopWorkspaceManager.hasSavedOffset(prefs, currentDesktop, "native_widget_$wId", orientationKey)) {
+                        loadOffset("native_widget_$wId", Offset(defX, defY))
+                    } else {
+                        GridCollisionManager.findFirstEmptyPosition(
+                            wW, wH, availableWidthPx, availableHeightPx, dockHeight.value, sidePadding.value, list, "widget_$wId"
+                        )?.also { saveOffset("native_widget_$wId", it) } ?: Offset(defX, defY)
+                    }
+                    list += DesktopBounds("widget_$wId", Rect(wPos.x, wPos.y, wPos.x + wW, wPos.y + wH))
+                }
+            }
+
+            visibleDesktopApps.forEach { app ->
+                val key = "shortcut_${app.packageName}"
+                val sPos = if (DesktopWorkspaceManager.hasSavedOffset(prefs, currentDesktop, key, orientationKey)) {
+                    val saved = loadOffset(key, Offset.Zero)
+                    val savedRect = Rect(saved.x, saved.y, saved.x + shortcutW, saved.y + shortcutH)
+                    if (!GridCollisionManager.hasCollision(savedRect, list, key)) saved
+                    else GridCollisionManager.findFirstEmptyPosition(
+                        shortcutW, shortcutH, availableWidthPx, availableHeightPx, dockHeight.value, sidePadding.value, list, key
+                    )?.also { saveOffset(key, it) } ?: saved
+                } else {
+                    GridCollisionManager.findFirstEmptyPosition(
+                        shortcutW, shortcutH, availableWidthPx, availableHeightPx, dockHeight.value, sidePadding.value, list, key
+                    )?.also { saveOffset(key, it) } ?: Offset(sidePadding.value, 84f)
+                }
+                list += DesktopBounds(key, Rect(sPos.x, sPos.y, sPos.x + shortcutW, sPos.y + shortcutH))
+            }
+            list
         }
+
 
         // Wallpaper is user-selected when available; otherwise use a calm Windows-like blue gradient.
         Box(
@@ -728,69 +709,29 @@ fun DesktopScreen() {
         }
 
         // Assign every desktop shortcut a distinct cell; retain saved positions only when free.
-        if (visibleDesktopApps.isNotEmpty()) {
-            val cellWidth = if (compact) 88f else 102f
-            val cellHeight = if (compact) 104f else 116f
-            val columns = (availableWidthPx / cellWidth).toInt().coerceAtLeast(1).coerceAtMost(8)
-            val occupied = mutableListOf<Offset>()
-            val shortcutPositions = linkedMapOf<String, Offset>()
-            visibleDesktopApps.forEachIndexed { index, app ->
-                val key = "shortcut_${app.packageName}"
-                val hasSaved = prefs.contains("${key}_${orientationKey}_x") && prefs.contains("${key}_${orientationKey}_y")
-                val saved = if (hasSaved) loadOffset(key, Offset.Zero) else null
-                fun overlaps(candidate: Offset): Boolean = occupied.any { used ->
-                    kotlin.math.abs(candidate.x - used.x) < 82f && kotlin.math.abs(candidate.y - used.y) < 96f
-                }
-                var candidate = saved?.takeIf { !overlaps(it) }
-                if (candidate == null) {
-                    var slot = 0
-                    do {
-                        val next = Offset(
-                            sidePadding.value + (slot % columns) * cellWidth,
-                            (if (compact) 72f else 84f) + (slot / columns) * cellHeight
-                        )
-                        slot++
-                        if (!overlaps(next)) { candidate = next; break }
-                    } while (slot < 256)
-                }
-                val resolved = candidate ?: Offset(sidePadding.value, (if (compact) 72f else 84f) + index * cellHeight)
-                occupied += resolved
-                shortcutPositions[app.packageName] = resolved
-            }
-            LaunchedEffect(visibleDesktopApps.map { it.packageName }.joinToString("|"), orientationKey) {
-                shortcutPositions.forEach { (packageName, position) -> saveOffset("shortcut_$packageName", position) }
-            }
+            if (visibleDesktopApps.isNotEmpty()) {
             Box(Modifier.fillMaxSize()) {
                 visibleDesktopApps.forEach { app ->
-                    val position = shortcutPositions[app.packageName] ?: Offset(sidePadding.value, 84f)
+                    val key = "shortcut_${app.packageName}"
+                    val position = allObstacles.firstOrNull { it.id == key }?.rect?.topLeft ?: Offset(sidePadding.value, 84f)
                     MovableWidget(
-                        keyName = "shortcut_${app.packageName}",
+                        keyName = "${key}_d$currentDesktop",
                         initial = position,
-                        maxX = (availableWidthPx - 88f).coerceAtLeast(0f),
-                        maxY = (availableHeightPx - 92f).coerceAtLeast(0f),
-                        onMove = { saveOffset("shortcut_${app.packageName}", it) },
+                        maxX = (availableWidthPx - shortcutW).coerceAtLeast(0f),
+                        maxY = (availableHeightPx - dockHeight.value - shortcutH).coerceAtLeast(0f),
+                        onMove = { saveOffset(key, it) },
                         resolvePosition = { candidate ->
-                            val others = shortcutPositions.filterKeys { it != app.packageName }.values
-                            fun collides(point: Offset): Boolean = others.any { used ->
-                                kotlin.math.abs(point.x - used.x) < 82f && kotlin.math.abs(point.y - used.y) < 96f
-                            }
-                            if (!collides(candidate)) candidate else {
-                                var best = Offset(sidePadding.value, if (compact) 72f else 84f)
-                                var bestDistance = Float.MAX_VALUE
-                                for (slot in 0 until 512) {
-                                    val point = Offset(
-                                        sidePadding.value + (slot % columns) * cellWidth,
-                                        (if (compact) 72f else 84f) + (slot / columns) * cellHeight
-                                    )
-                                    if (!collides(point)) {
-                                        val dx = point.x - candidate.x
-                                        val dy = point.y - candidate.y
-                                        val distance = dx * dx + dy * dy
-                                        if (distance < bestDistance) { best = point; bestDistance = distance }
-                                    }
-                                }
-                                best
-                            }
+                            GridCollisionManager.resolveNonOverlappingDrop(
+                                desired = candidate,
+                                itemWidth = shortcutW,
+                                itemHeight = shortcutH,
+                                screenWidth = availableWidthPx,
+                                screenHeight = availableHeightPx,
+                                dockHeight = dockHeight.value,
+                                sidePadding = sidePadding.value,
+                                obstacles = allObstacles,
+                                ignoreId = key
+                            ) ?: position
                         },
                         resizable = false,
                         onDragStart = { draggingShortcut = true },
@@ -805,13 +746,14 @@ fun DesktopScreen() {
             }
         }
 
-        // Photo Frame is Vector's only built-in desktop widget. It is configured separately
-        // from wallpaper in Home Screen settings.
-                if (photoVisible) {
+        if (photoVisible) {
+            val photoPos = allObstacles.firstOrNull { it.id == "photo" }?.rect?.topLeft ?: Offset(170f, 110f)
+            val currentPhotoW = prefs.getFloat("pinch_w_photo_d$currentDesktop", 175f)
+            val currentPhotoH = prefs.getFloat("pinch_h_photo_d$currentDesktop", 125f)
             PinchMovableBox(
                 keyName = "photo_d$currentDesktop",
                 prefs = prefs,
-                initialOffset = loadOffset("photo", Offset(170f, 110f)),
+                initialOffset = photoPos,
                 defaultWidth = 175f,
                 defaultHeight = 125f,
                 minWidth = 110f,
@@ -819,7 +761,17 @@ fun DesktopScreen() {
                 maxScreenWidth = availableWidthPx,
                 maxScreenHeight = availableHeightPx,
                 accent = accent,
-                onMove = { saveOffset("photo", it) }
+                onMove = { saveOffset("photo", it) },
+                canResize = { newW, newH ->
+                    GridCollisionManager.canResizeWithoutOverlap(
+                        photoPos, newW, newH, availableWidthPx, availableHeightPx, dockHeight.value, allObstacles, "photo"
+                    )
+                },
+                resolveDrop = { candidate ->
+                    GridCollisionManager.resolveNonOverlappingDrop(
+                        candidate, currentPhotoW, currentPhotoH, availableWidthPx, availableHeightPx, dockHeight.value, sidePadding.value, allObstacles, "photo"
+                    ) ?: photoPos
+                }
             ) { w, h ->
                 val photoBitmap = remember(photoUri) {
                     try { photoUri?.let { context.contentResolver.openInputStream(Uri.parse(it))?.use { stream -> BitmapFactory.decodeStream(stream)?.asImageBitmap() } } }
@@ -843,14 +795,15 @@ fun DesktopScreen() {
         nativeWidgetIds.forEachIndexed { index, widgetId ->
             val provider = appWidgetManager.getAppWidgetInfo(widgetId)
             if (provider != null) {
-                val defaultX = 12f + (index % 2).toFloat() * (if (compact) 150f else 185f)
-                val defaultY = 190f + (index / 2) * 210f
+                val widgetBoundsId = "widget_$widgetId"
                 val widgetWidth = nativeWidgetWidths[widgetId] ?: maxOf(provider.minWidth, if (compact) 190 else 220)
                 val widgetHeight = nativeWidgetHeights[widgetId] ?: maxOf(provider.minHeight, 140)
+                val widgetPos = allObstacles.firstOrNull { it.id == widgetBoundsId }?.rect?.topLeft
+                    ?: loadOffset("native_widget_$widgetId", Offset(12f, 190f))
                 PinchMovableBox(
                     keyName = "native_widget_${widgetId}_d$currentDesktop",
                     prefs = prefs,
-                    initialOffset = loadOffset("native_widget_$widgetId", Offset(defaultX, defaultY)),
+                    initialOffset = widgetPos,
                     defaultWidth = widgetWidth.toFloat(),
                     defaultHeight = widgetHeight.toFloat(),
                     minWidth = maxOf(provider.minWidth, 120).toFloat(),
@@ -859,13 +812,20 @@ fun DesktopScreen() {
                     maxScreenHeight = availableHeightPx,
                     accent = accent,
                     onMove = { saveOffset("native_widget_$widgetId", it) },
+                    canResize = { newW, newH ->
+                        GridCollisionManager.canResizeWithoutOverlap(
+                            widgetPos, newW, newH, availableWidthPx, availableHeightPx, dockHeight.value, allObstacles, widgetBoundsId
+                        )
+                    },
+                    resolveDrop = { candidate ->
+                        GridCollisionManager.resolveNonOverlappingDrop(
+                            candidate, widgetWidth.toFloat(), widgetHeight.toFloat(), availableWidthPx, availableHeightPx, dockHeight.value, sidePadding.value, allObstacles, widgetBoundsId
+                        ) ?: widgetPos
+                    },
                     onSizeChanged = { newW, newH ->
                         nativeWidgetWidths = nativeWidgetWidths + (widgetId to newW)
                         nativeWidgetHeights = nativeWidgetHeights + (widgetId to newH)
-                        prefs.edit()
-                            .putStringSet("native_widget_widths", nativeWidgetWidths.map { "${it.key}=${it.value}" }.toSet())
-                            .putStringSet("native_widget_heights", nativeWidgetHeights.map { "${it.key}=${it.value}" }.toSet())
-                            .apply()
+                        DesktopWorkspaceManager.saveWidgetSizes(prefs, currentDesktop, nativeWidgetWidths, nativeWidgetHeights)
                     },
                     onRemove = { removeNativeWidget(widgetId) }
                 ) { w, h ->
@@ -884,6 +844,7 @@ fun DesktopScreen() {
                 }
             }
         }
+
 
 
                 if (showWidgetProviderPicker) {
@@ -999,21 +960,21 @@ fun DesktopScreen() {
                 onChoosePhoto = { photoPicker.launch(arrayOf("image/*")) },
                 onRemoveWallpaper = {
                     wallpaperUri = null
-                    prefs.edit().remove("wallpaper_uri").apply()
+                    DesktopWorkspaceManager.setWallpaperUri(prefs, currentDesktop, null)
                 },
                 hasWallpaper = wallpaperUri != null,
                 taskbarTransparent = taskbarTransparent, taskbarAccentMode = taskbarAccentMode,
                 onTaskbarTransparent = { taskbarTransparent = it; if (it) taskbarAccentMode = false; prefs.edit().putBoolean("taskbar_transparent", it).putBoolean("taskbar_accent_mode", taskbarAccentMode).apply() },
                 onTaskbarAccentMode = { taskbarAccentMode = it; if (it) taskbarTransparent = false; prefs.edit().putBoolean("taskbar_accent_mode", it).putBoolean("taskbar_transparent", taskbarTransparent).apply() },
                 onClose = ::closePanel,
-                onPhoto = { photoVisible = it; prefs.edit().putBoolean("photo_visible", it).apply() },
+                onPhoto = { photoVisible = it; DesktopWorkspaceManager.setPhotoVisible(prefs, currentDesktop, it) },
                 panelColor = panelColor, textColor = textColor, accent = accent
             )
             DesktopPanel.NOTES -> SimplePanel("Notes", Modifier.align(Alignment.Center).padding(12.dp).fillMaxWidth().widthIn(max = 420.dp),
                 panelColor, textColor, onClose = ::closePanel) {
                 OutlinedTextField(noteText, {
                     noteText = it
-                    prefs.edit().putString("note", it).apply()
+                    DesktopWorkspaceManager.setNote(prefs, currentDesktop, it)
                 }, Modifier.fillMaxWidth(), label = { Text("Your note") }, minLines = 5,
                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor = textColor, unfocusedTextColor = textColor,
                         focusedLabelColor = accent, unfocusedLabelColor = textColor.copy(alpha = .75f), cursorColor = accent,
@@ -1195,9 +1156,7 @@ fun DesktopScreen() {
                         onClick = { launchApp(app) },
                         onRemove = {
                             openedAppPackages = openedAppPackages.filterNot { it == app.packageName }
-                            prefs.edit()
-                                .putString("opened_app_packages_ordered", openedAppPackages.joinToString("|"))
-                                .apply()
+                            DesktopWorkspaceManager.saveOpenedApps(prefs, currentDesktop, openedAppPackages)
                         },
                         foreground = taskbarForeground,
                         accent = accent
@@ -1281,6 +1240,8 @@ private fun SettingsPanel(
     photoVisible: Boolean,
     onTheme: (Int) -> Unit, onAccent: (Int) -> Unit, onName: (String) -> Unit,
     onWallpaper: () -> Unit, onChoosePhoto: () -> Unit, onRemoveWallpaper: () -> Unit, hasWallpaper: Boolean,
+    onLockScreenWallpaper: () -> Unit,
+
     taskbarTransparent: Boolean, taskbarAccentMode: Boolean,
     onTaskbarTransparent: (Boolean) -> Unit, onTaskbarAccentMode: (Boolean) -> Unit,
     onPhoto: (Boolean) -> Unit, onClose: () -> Unit,
@@ -1322,6 +1283,12 @@ private fun SettingsPanel(
                 Button(onClick = onWallpaper, colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = readableOn(accent))) {
                     Icon(Icons.Default.Wallpaper, null); Spacer(Modifier.width(7.dp)); Text("Choose wallpaper")
                 }
+                LockScreenWallpaperButton(
+    onLaunchPicker = onLockScreenWallpaper,
+    accent = accent,
+    contentColor = readableOn(accent)
+)
+
                 if (hasWallpaper) {
                     OutlinedButton(onClick = onRemoveWallpaper, colors = ButtonDefaults.outlinedButtonColors(contentColor = textColor)) {
                         Icon(Icons.Default.Delete, null); Spacer(Modifier.width(7.dp)); Text("Remove wallpaper")
