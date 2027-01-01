@@ -957,7 +957,10 @@ fun DesktopScreen() {
                 onAccent = { accentIndex = it; prefs.edit().putInt("accent_index", it).apply() },
                 onName = { welcomeName = it; prefs.edit().putString("welcome_name", it).apply() },
                 onWallpaper = { wallpaperPicker.launch(arrayOf("image/*")) },
+                onLockScreenWallpaper = launchLockScreenPicker,
                 onChoosePhoto = { photoPicker.launch(arrayOf("image/*")) },
+
+
                 onRemoveWallpaper = {
                     wallpaperUri = null
                     DesktopWorkspaceManager.setWallpaperUri(prefs, currentDesktop, null)
