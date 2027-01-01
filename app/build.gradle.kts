@@ -9,7 +9,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.lava.desktop"
+        applicationId = "com.personal.deskspace"
         minSdk = 26
         targetSdk = 35
         versionCode = 3
