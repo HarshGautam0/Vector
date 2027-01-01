@@ -8,12 +8,12 @@ android {
     namespace = "com.lava.desktop"
     compileSdk = 35
 
-    defaultConfig {
-        applicationId = "com.personal.deskspace"
+   defaultConfig {
+        applicationId = "com.study.workspace.notes"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 1
+        versionName = "1.0"
     }
 
     buildFeatures { compose = true }
