@@ -66,6 +66,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.LocalDensity
@@ -172,6 +174,10 @@ fun DesktopScreen() {
     var photoUri by remember { mutableStateOf(DesktopWorkspaceManager.getPhotoUri(prefs, currentDesktop)) }
     var wallpaperUri by remember { mutableStateOf(DesktopWorkspaceManager.getWallpaperUri(prefs, currentDesktop)) }
     var noteText by remember { mutableStateOf(DesktopWorkspaceManager.getNote(prefs, currentDesktop)) }
+    var snapToGrid by remember { mutableStateOf(DesktopWorkspaceManager.getSnapToGrid(prefs, currentDesktop)) }
+    var draggingFromStartApp by remember { mutableStateOf<InstalledApp?>(null) }
+    var draggingFromStartOffset by remember { mutableStateOf(Offset.Zero) }
+
 
     LaunchedEffect(currentDesktop) {
         desktopPackages = DesktopWorkspaceManager.getDesktopApps(prefs, currentDesktop)
@@ -184,6 +190,7 @@ fun DesktopScreen() {
         photoUri = DesktopWorkspaceManager.getPhotoUri(prefs, currentDesktop)
         wallpaperUri = DesktopWorkspaceManager.getWallpaperUri(prefs, currentDesktop)
         noteText = DesktopWorkspaceManager.getNote(prefs, currentDesktop)
+        snapToGrid = DesktopWorkspaceManager.getSnapToGrid(prefs, currentDesktop)
     }
 
     var pendingWidgetId by remember { mutableIntStateOf(-1) }
@@ -649,8 +656,9 @@ fun DesktopScreen() {
                 val defX = 12f + (idx % 2).toFloat() * (if (compact) 150f else 185f)
                 val defY = 190f + (idx / 2) * 210f
                 val wPos = GridCollisionManager.findFirstEmptyPosition(
-                    wW, wH, availableWidthPx, availableHeightPx, dockHeight.value, sidePadding.value, list, "widget_$wId"
+                    wW, wH, availableWidthPx, availableHeightPx, dockHeight.value, sidePadding.value, list, "widget_$wId", snapToGrid = snapToGrid
                 )?.also { saveOffset("native_widget_$wId", it) } ?: Offset(defX, defY)
+
                 list += DesktopBounds("widget_$wId", Rect(wPos.x, wPos.y, wPos.x + wW, wPos.y + wH))
             }
 
@@ -658,8 +666,9 @@ fun DesktopScreen() {
             unplacedApps.forEach { app ->
                 val key = "shortcut_${app.packageName}"
                 val sPos = GridCollisionManager.findFirstEmptyPosition(
-                    shortcutW, shortcutH, availableWidthPx, availableHeightPx, dockHeight.value, sidePadding.value, list, key
+                    shortcutW, shortcutH, availableWidthPx, availableHeightPx, dockHeight.value, sidePadding.value, list, key, snapToGrid = snapToGrid
                 )?.also { saveOffset(key, it) } ?: Offset(sidePadding.value, 84f)
+
                 list += DesktopBounds(key, Rect(sPos.x, sPos.y, sPos.x + shortcutW, sPos.y + shortcutH))
             }
 
@@ -736,6 +745,7 @@ fun DesktopScreen() {
                         maxY = (availableHeightPx - dockHeight.value - shortcutH).coerceAtLeast(0f),
                         onMove = { saveOffset(key, it) },
                         resolvePosition = { candidate ->
+                                                    resolvePosition = { candidate ->
                             GridCollisionManager.resolveNonOverlappingDrop(
                                 desired = candidate,
                                 itemWidth = shortcutW,
@@ -745,9 +755,11 @@ fun DesktopScreen() {
                                 dockHeight = dockHeight.value,
                                 sidePadding = sidePadding.value,
                                 obstacles = allObstacles,
-                                ignoreId = key
+                                ignoreId = key,
+                                snapToGrid = snapToGrid
                             ) ?: position
                         },
+
                         resizable = false,
                         onDragStart = { draggingShortcut = true },
                         onDragEnd = { finalPosition ->
@@ -953,15 +965,16 @@ fun DesktopScreen() {
         // Panels sit above the desktop but below the taskbar.
         when (openPanel) {
             DesktopPanel.START -> StartMenu(
-                modifier = Modifier.align(Alignment.BottomCenter)
-                    .padding(bottom = dockHeight + 16.dp)
-                    .fillMaxWidth(if (isPortrait) .96f else .62f)
-                    .widthIn(max = 560.dp)
-                    .heightIn(max = availableHeight * .76f),
-                apps = apps, searchText = searchText, onSearch = { searchText = it },
-                onLaunch = ::launchApp, onAddDesktop = ::addDesktopApp,
-                panelColor = panelColor, textColor = textColor, accent = accent
-            )
+            modifier = Modifier.align(Alignment.BottomCenter)
+                .padding(bottom = dockHeight + 16.dp)
+                .fillMaxWidth(if (isPortrait) .96f else .62f)
+                .widthIn(max = 560.dp)
+                .heightIn(max = availableHeight * .76f),
+            apps = apps, searchText = searchText, onSearch = { searchText = it },
+            onLaunch = ::launchApp, onAddDesktop = ::addDesktopApp,
+            panelColor = panelColor, textColor = textColor, accent = accent
+        )
+
             DesktopPanel.SETTINGS -> SettingsPanel(
                 modifier = Modifier.align(Alignment.Center).padding(12.dp)
                     .fillMaxWidth(if (isPortrait) .96f else .68f)
@@ -981,6 +994,8 @@ fun DesktopScreen() {
                     DesktopWorkspaceManager.setWallpaperUri(prefs, currentDesktop, null)
                 },
                 hasWallpaper = wallpaperUri != null,
+                snapToGrid = snapToGrid,
+                onSnapToGrid = { snapToGrid = it; DesktopWorkspaceManager.setSnapToGrid(prefs, currentDesktop, it) },
                 taskbarTransparent = taskbarTransparent, taskbarAccentMode = taskbarAccentMode,
                 onTaskbarTransparent = { taskbarTransparent = it; if (it) taskbarAccentMode = false; prefs.edit().putBoolean("taskbar_transparent", it).putBoolean("taskbar_accent_mode", taskbarAccentMode).apply() },
                 onTaskbarAccentMode = { taskbarAccentMode = it; if (it) taskbarTransparent = false; prefs.edit().putBoolean("taskbar_accent_mode", it).putBoolean("taskbar_transparent", taskbarTransparent).apply() },
@@ -1193,18 +1208,23 @@ fun DesktopScreen() {
                             .padding(end = 5.dp)
                     )
                 }
-                IconButton(onClick = { togglePanel(DesktopPanel.SETTINGS) }, modifier = Modifier.size(43.dp)) {
-                    Icon(Icons.Default.Edit, contentDescription = "Customize desktop", tint = if (theme.dark) Color.White else Color(0xFF263445), modifier = Modifier.size(21.dp))
-                }
+                 IconButton(onClick = { togglePanel(DesktopPanel.SETTINGS) }, modifier = Modifier.size(43.dp)) {
+                Icon(Icons.Default.Edit, contentDescription = "Customize desktop", tint = if (theme.dark) Color.White else Color(0xFF263445), modifier = Modifier.size(21.dp))
             }
         }
+    }
+
     }
 }
 
 @Composable
 private fun StartMenu(
     modifier: Modifier, apps: List<InstalledApp>, searchText: String, onSearch: (String) -> Unit,
-    onLaunch: (InstalledApp) -> Unit, onAddDesktop: (String) -> Unit,
+    onLaunch: (InstalledApp) -> Unit,
+    onStartMenuDragStart: (InstalledApp, Offset) -> Unit,
+    onStartMenuDragMove: (Offset) -> Unit,
+    onStartMenuDragEnd: () -> Unit,
+    onStartMenuDragCancel: () -> Unit,
     panelColor: Color, textColor: Color, accent: Color
 ) {
     Surface(modifier, shape = RoundedCornerShape(22.dp), color = panelColor, shadowElevation = 20.dp) {
@@ -1228,29 +1248,58 @@ private fun StartMenu(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 gridItems(filtered, key = { it.packageName }) { app ->
-                    Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onLaunch(app) }
-                            .pointerInput(app.packageName) {
-                                detectDragGesturesAfterLongPress(
-                                    onDragEnd = { onAddDesktop(app.packageName) },
-                                    onDrag = { change, _ -> change.consume() }
-                                )
-                            }.padding(vertical = 8.dp, horizontal = 3.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Image(app.icon, app.name, Modifier.size(42.dp))
-                        Text(app.name, color = textColor, fontSize = 11.sp, maxLines = 2,
-                            textAlign = TextAlign.Center, modifier = Modifier.padding(top = 5.dp))
+                    val itemContext = LocalContext.current
+                    var itemMenuOpen by remember(app.packageName) { mutableStateOf(false) }
+                    var itemRootOffset by remember { mutableStateOf(Offset.Zero) }
+                    Box(Modifier.onGloballyPositioned { itemRootOffset = it.positionInRoot() }) {
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onLaunch(app) }
+                                .pointerInput(app.packageName) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = { localOffset ->
+                                            itemMenuOpen = true
+                                            onStartMenuDragStart(app, itemRootOffset + localOffset)
+                                        },
+                                        onDrag = { change, dragAmount ->
+                                            change.consume()
+                                            itemMenuOpen = false
+                                            onStartMenuDragMove(dragAmount)
+                                        },
+                                        onDragEnd = { onStartMenuDragEnd() },
+                                        onDragCancel = { onStartMenuDragCancel() }
+                                    )
+                                }.padding(vertical = 8.dp, horizontal = 3.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Image(app.icon, app.name, Modifier.size(42.dp))
+                            Text(app.name, color = textColor, fontSize = 11.sp, maxLines = 2,
+                                textAlign = TextAlign.Center, modifier = Modifier.padding(top = 5.dp))
+                        }
+                        DropdownMenu(
+                            expanded = itemMenuOpen,
+                            onDismissRequest = { itemMenuOpen = false },
+                            modifier = Modifier.background(MaterialTheme.colorScheme.surface)
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("App info / Uninstall", color = MaterialTheme.colorScheme.onSurface) },
+                                onClick = {
+                                    itemMenuOpen = false
+                                    openSafeAppInfo(itemContext, app.packageName)
+                                },
+                                leadingIcon = { Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            )
+                        }
                     }
                 }
             }
             if (filtered.isEmpty()) Text("No apps found", color = textColor, modifier = Modifier.padding(12.dp))
             HorizontalDivider(Modifier.padding(top = 8.dp))
-            Text("Long-press an app and drag it onto the desktop to create a shortcut.",
+            Text("Hold an app for App Info, or drag it onto the desktop to create a shortcut.",
                 color = textColor.copy(alpha = .72f), fontSize = 10.sp, modifier = Modifier.padding(top = 7.dp))
         }
     }
 }
+
 
 @Composable
 private fun SettingsPanel(
@@ -1296,6 +1345,7 @@ private fun SettingsPanel(
             "Home Screen" -> {
                 Text("Home screen", color = textColor, fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(welcomeName, onName, Modifier.fillMaxWidth(), label = { Text("Welcome name") }, singleLine = true,
+                        VisibilityRow("Snap icons to grid", snapToGrid, onSnapToGrid, textColor)
                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor = textColor, unfocusedTextColor = textColor,
                         focusedLabelColor = accent, unfocusedLabelColor = textColor.copy(alpha = .75f), cursorColor = accent,
                         focusedBorderColor = accent, unfocusedBorderColor = textColor.copy(alpha = .45f)))
