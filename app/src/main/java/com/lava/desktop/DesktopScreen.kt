@@ -964,8 +964,10 @@ fun DesktopScreen() {
 
         // Panels sit above the desktop but below the taskbar.
         when (openPanel) {
-            DesktopPanel.START -> {
+                        DesktopPanel.START -> {
                 val density = LocalDensity.current.density
+                var pendingStartApp by remember { mutableStateOf<InstalledApp?>(null) }
+                var pendingStartOrigin by remember { mutableStateOf(Offset.Zero) }
                 StartMenu(
                     modifier = Modifier.align(Alignment.BottomCenter)
                         .padding(bottom = dockHeight + 16.dp)
@@ -976,10 +978,14 @@ fun DesktopScreen() {
                     onLaunch = ::launchApp,
                     isDraggingOut = draggingFromStartApp != null,
                     onStartMenuDragStart = { app, rootPos ->
-                        draggingFromStartApp = app
-                        draggingFromStartOffset = rootPos
+                        pendingStartApp = app
+                        pendingStartOrigin = rootPos
                     },
                     onStartMenuDragMove = { delta ->
+                        if (draggingFromStartApp == null && pendingStartApp != null) {
+                            draggingFromStartApp = pendingStartApp
+                            draggingFromStartOffset = pendingStartOrigin
+                        }
                         draggingFromStartOffset += delta
                     },
                     onStartMenuDragEnd = {
@@ -1006,17 +1012,19 @@ fun DesktopScreen() {
                                 desktopPackages = desktopPackages + dropped.packageName
                                 DesktopWorkspaceManager.saveDesktopApps(prefs, currentDesktop, desktopPackages)
                             }
+                            closePanel()
                         }
+                        pendingStartApp = null
                         draggingFromStartApp = null
-                        closePanel()
                     },
                     onStartMenuDragCancel = {
+                        pendingStartApp = null
                         draggingFromStartApp = null
-                        closePanel()
                     },
                     panelColor = panelColor, textColor = textColor, accent = accent
                 )
             }
+
 
 
 
@@ -1312,29 +1320,37 @@ private fun StartMenu(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 gridItems(filtered, key = { it.packageName }) { app ->
-                    val itemContext = LocalContext.current
+                                        val itemContext = LocalContext.current
                     var itemMenuOpen by remember(app.packageName) { mutableStateOf(false) }
                     var itemRootOffset by remember { mutableStateOf(Offset.Zero) }
                     Box(Modifier.onGloballyPositioned { itemRootOffset = it.positionInRoot() }) {
                         Column(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onLaunch(app) }
                                 .pointerInput(app.packageName) {
+                                    var totalDrag = Offset.Zero
                                     detectDragGesturesAfterLongPress(
                                         onDragStart = { localOffset ->
+                                            totalDrag = Offset.Zero
                                             itemMenuOpen = true
                                             onStartMenuDragStart(app, itemRootOffset + localOffset)
                                         },
                                         onDrag = { change, dragAmount ->
                                             change.consume()
-                                            itemMenuOpen = false
-                                            onStartMenuDragMove(dragAmount)
+                                            val wasBelowThreshold = totalDrag.getDistance() <= 14f
+                                            totalDrag += dragAmount
+                                            if (totalDrag.getDistance() > 14f) {
+                                                itemMenuOpen = false
+                                                onStartMenuDragMove(if (wasBelowThreshold) totalDrag else dragAmount)
+                                            }
                                         },
+
                                         onDragEnd = { onStartMenuDragEnd() },
                                         onDragCancel = { onStartMenuDragCancel() }
                                     )
                                 }.padding(vertical = 8.dp, horizontal = 3.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
+
                             Image(app.icon, app.name, Modifier.size(42.dp))
                             Text(app.name, color = textColor, fontSize = 11.sp, maxLines = 2,
                                 textAlign = TextAlign.Center, modifier = Modifier.padding(top = 5.dp))
