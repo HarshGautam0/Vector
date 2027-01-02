@@ -712,7 +712,7 @@ fun DesktopScreen() {
                     )
                 }
         )
-        if (openPanel != null) {
+        if (openPanel != null && draggingFromStartApp == null) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (theme.dark) .28f else .12f))
                 .clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) {
                     closePanel()
@@ -963,7 +963,7 @@ fun DesktopScreen() {
 
         // Panels sit above the desktop but below the taskbar.
         when (openPanel) {
-                        DesktopPanel.START -> {
+            DesktopPanel.START -> {
                 val density = LocalDensity.current.density
                 StartMenu(
                     modifier = Modifier.align(Alignment.BottomCenter)
@@ -973,12 +973,12 @@ fun DesktopScreen() {
                         .heightIn(max = availableHeight * .76f),
                     apps = apps, searchText = searchText, onSearch = { searchText = it },
                     onLaunch = ::launchApp,
+                    isDraggingOut = draggingFromStartApp != null,
                     onStartMenuDragStart = { app, rootPos ->
                         draggingFromStartApp = app
                         draggingFromStartOffset = rootPos
                     },
                     onStartMenuDragMove = { delta ->
-                        if (openPanel == DesktopPanel.START) closePanel()
                         draggingFromStartOffset += delta
                     },
                     onStartMenuDragEnd = {
@@ -1007,11 +1007,16 @@ fun DesktopScreen() {
                             }
                         }
                         draggingFromStartApp = null
+                        closePanel()
                     },
-                    onStartMenuDragCancel = { draggingFromStartApp = null },
+                    onStartMenuDragCancel = {
+                        draggingFromStartApp = null
+                        closePanel()
+                    },
                     panelColor = panelColor, textColor = textColor, accent = accent
                 )
             }
+
 
 
             DesktopPanel.SETTINGS -> SettingsPanel(
@@ -1254,7 +1259,7 @@ fun DesktopScreen() {
     }
 
         val dragGhostApp = draggingFromStartApp
-        if (dragGhostApp != null && openPanel == null) {
+        if (dragGhostApp != null) {
             val density = LocalDensity.current.density
             val ghostX = (draggingFromStartOffset.x / density - shortcutW / 2f).coerceIn(0f, (availableWidthPx - shortcutW).coerceAtLeast(0f))
             val ghostY = (draggingFromStartOffset.y / density - shortcutH / 2f).coerceIn(0f, (availableHeightPx - shortcutH).coerceAtLeast(0f))
