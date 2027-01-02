@@ -12,7 +12,7 @@ android {
         applicationId = "com.study.workspace.notes"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
+        versionCode = 1.1
         versionName = "1.0"
     }
 
