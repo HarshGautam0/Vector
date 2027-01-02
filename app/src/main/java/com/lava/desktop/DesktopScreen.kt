@@ -158,8 +158,8 @@ fun DesktopScreen() {
     val appWidgetManager = remember { AppWidgetManager.getInstance(context) }
     val appWidgetHost = remember { AppWidgetHost(context, 0x564543) }
    
-        LaunchedEffect(Unit) { DesktopWorkspaceManager.ensureMigrated(prefs) }
-    val launchLockScreenPicker = rememberLockScreenWallpaperLauncher()
+    LaunchedEffect(Unit) { DesktopWorkspaceManager.ensureMigrated(prefs) }
+    //val launchLockScreenPicker = rememberLockScreenWallpaperLauncher()
 
     var currentDesktop by remember { mutableIntStateOf(prefs.getInt("current_desktop", 1)) }
     var desktopPackages by remember { mutableStateOf(DesktopWorkspaceManager.getDesktopApps(prefs, currentDesktop)) }
@@ -957,7 +957,7 @@ fun DesktopScreen() {
                 onAccent = { accentIndex = it; prefs.edit().putInt("accent_index", it).apply() },
                 onName = { welcomeName = it; prefs.edit().putString("welcome_name", it).apply() },
                 onWallpaper = { wallpaperPicker.launch(arrayOf("image/*")) },
-                onLockScreenWallpaper = launchLockScreenPicker,
+                //onLockScreenWallpaper = launchLockScreenPicker,
                 onChoosePhoto = { photoPicker.launch(arrayOf("image/*")) },
 
 
@@ -1242,8 +1242,9 @@ private fun SettingsPanel(
     modifier: Modifier, themeIndex: Int, accentIndex: Int, welcomeName: String,
     photoVisible: Boolean,
     onTheme: (Int) -> Unit, onAccent: (Int) -> Unit, onName: (String) -> Unit,
-    onWallpaper: () -> Unit, onChoosePhoto: () -> Unit, onRemoveWallpaper: () -> Unit, hasWallpaper: Boolean,
-    onLockScreenWallpaper: () -> Unit,
+    onWallpaper: () -> Unit, 
+    onChoosePhoto: () -> Unit, onRemoveWallpaper: () -> Unit, hasWallpaper: Boolean,
+    //onLockScreenWallpaper: () -> Unit,
 
     taskbarTransparent: Boolean, taskbarAccentMode: Boolean,
     onTaskbarTransparent: (Boolean) -> Unit, onTaskbarAccentMode: (Boolean) -> Unit,
@@ -1286,11 +1287,11 @@ private fun SettingsPanel(
                 Button(onClick = onWallpaper, colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = readableOn(accent))) {
                     Icon(Icons.Default.Wallpaper, null); Spacer(Modifier.width(7.dp)); Text("Choose wallpaper")
                 }
-                LockScreenWallpaperButton(
+                /*LockScreenWallpaperButton(
     onLaunchPicker = onLockScreenWallpaper,
     accent = accent,
     contentColor = readableOn(accent)
-)
+)*/
 
                 if (hasWallpaper) {
                     OutlinedButton(onClick = onRemoveWallpaper, colors = ButtonDefaults.outlinedButtonColors(contentColor = textColor)) {
