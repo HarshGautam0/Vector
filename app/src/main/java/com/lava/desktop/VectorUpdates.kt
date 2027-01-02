@@ -28,6 +28,9 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
+
 
 // ============================================================================
 // 1. LOCK SCREEN WALLPAPER HELPER (WallpaperManager.FLAG_LOCK)
@@ -109,6 +112,13 @@ object DesktopWorkspaceManager {
             prefs.edit().putBoolean("workspace_isolation_v1", true).apply()
         }
     }
+        fun getSnapToGrid(prefs: SharedPreferences, desktop: Int): Boolean =
+        prefs.getBoolean("${prefix(desktop)}snap_to_grid", true)
+
+    fun setSnapToGrid(prefs: SharedPreferences, desktop: Int, enabled: Boolean) {
+        prefs.edit().putBoolean("${prefix(desktop)}snap_to_grid", enabled).apply()
+    }
+
 
     // --- Desktop Shortcuts ---
     fun getDesktopApps(prefs: SharedPreferences, desktop: Int): Set<String> {
@@ -250,7 +260,6 @@ object GridCollisionManager {
 
     private const val GAP_DP = 10f
 
-    /** Checks if candidateRect overlaps any existing bounds (with a clean 10dp safety buffer) */
     fun hasCollision(candidate: Rect, obstacles: List<DesktopBounds>, ignoreId: String? = null): Boolean {
         val buffered = candidate.inflate(GAP_DP / 2f)
         return obstacles.any { obstacle ->
@@ -258,7 +267,22 @@ object GridCollisionManager {
         }
     }
 
-    /** Scans the desktop top-to-bottom, left-to-right to find the first open empty slot */
+    /** Snaps any raw pixel offset cleanly to the nearest grid cell coordinate */
+    fun snapToGrid(
+        raw: Offset,
+        cellWidth: Float,
+        cellHeight: Float,
+        sidePadding: Float,
+        topMargin: Float = 84f
+    ): Offset {
+        val col = ((raw.x - sidePadding) / cellWidth).roundToInt().coerceAtLeast(0)
+        val row = ((raw.y - topMargin) / cellHeight).roundToInt().coerceAtLeast(0)
+        return Offset(
+            sidePadding + col * cellWidth,
+            topMargin + row * cellHeight
+        )
+    }
+
     fun findFirstEmptyPosition(
         itemWidth: Float,
         itemHeight: Float,
@@ -267,14 +291,17 @@ object GridCollisionManager {
         dockHeight: Float,
         sidePadding: Float,
         obstacles: List<DesktopBounds>,
-        ignoreId: String? = null
+        ignoreId: String? = null,
+        snapToGrid: Boolean = false,
+        cellWidth: Float = 96f,
+        cellHeight: Float = 108f
     ): Offset? {
         val startX = sidePadding.coerceAtLeast(10f)
-        val startY = 82f
+        val startY = 84f
         val maxX = (screenWidth - itemWidth - sidePadding).coerceAtLeast(startX)
         val maxY = (screenHeight - dockHeight - itemHeight - 16f).coerceAtLeast(startY)
-        val stepX = 24f
-        val stepY = 24f
+        val stepX = if (snapToGrid) cellWidth else 24f
+        val stepY = if (snapToGrid) cellHeight else 24f
 
         var y = startY
         while (y <= maxY) {
@@ -291,7 +318,6 @@ object GridCollisionManager {
         return null
     }
 
-    /** Resolves a drag drop: keeps position if free, otherwise finds the nearest non-overlapping spot */
     fun resolveNonOverlappingDrop(
         desired: Offset,
         itemWidth: Float,
@@ -301,10 +327,14 @@ object GridCollisionManager {
         dockHeight: Float,
         sidePadding: Float,
         obstacles: List<DesktopBounds>,
-        ignoreId: String
+        ignoreId: String,
+        snapToGrid: Boolean = false,
+        cellWidth: Float = 96f,
+        cellHeight: Float = 108f
     ): Offset? {
-        val clampedX = desired.x.coerceIn(sidePadding, (screenWidth - itemWidth - sidePadding).coerceAtLeast(sidePadding))
-        val clampedY = desired.y.coerceIn(80f, (screenHeight - dockHeight - itemHeight - 12f).coerceAtLeast(80f))
+        val target = if (snapToGrid) snapToGrid(desired, cellWidth, cellHeight, sidePadding) else desired
+        val clampedX = target.x.coerceIn(sidePadding, (screenWidth - itemWidth - sidePadding).coerceAtLeast(sidePadding))
+        val clampedY = target.y.coerceIn(80f, (screenHeight - dockHeight - itemHeight - 12f).coerceAtLeast(80f))
         val desiredRect = Rect(clampedX, clampedY, clampedX + itemWidth, clampedY + itemHeight)
 
         if (!hasCollision(desiredRect, obstacles, ignoreId)) {
@@ -312,9 +342,11 @@ object GridCollisionManager {
         }
 
         val startX = sidePadding.coerceAtLeast(10f)
-        val startY = 82f
+        val startY = 84f
         val maxX = (screenWidth - itemWidth - sidePadding).coerceAtLeast(startX)
         val maxY = (screenHeight - dockHeight - itemHeight - 16f).coerceAtLeast(startY)
+        val stepX = if (snapToGrid) cellWidth else 24f
+        val stepY = if (snapToGrid) cellHeight else 24f
 
         var bestOffset: Offset? = null
         var bestDistSq = Float.MAX_VALUE
@@ -333,14 +365,13 @@ object GridCollisionManager {
                         bestOffset = Offset(x, y)
                     }
                 }
-                x += 24f
+                x += stepX
             }
-            y += 24f
+            y += stepY
         }
         return bestOffset
     }
 
-    /** Checks if resizing a widget/frame to (newWidth, newHeight) would collide with anything */
     fun canResizeWithoutOverlap(
         currentPos: Offset,
         newWidth: Float,
