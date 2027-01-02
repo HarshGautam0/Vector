@@ -608,6 +608,7 @@ fun DesktopScreen() {
         ) {
             val list = mutableListOf<DesktopBounds>()
 
+            // 1. Lock in Photo Frame first (if visible)
             if (photoVisible) {
                 val pPos = loadOffset("photo", Offset(170f, 110f))
                 val pW = prefs.getFloat("pinch_w_photo_d$currentDesktop", 175f)
@@ -615,42 +616,56 @@ fun DesktopScreen() {
                 list += DesktopBounds("photo", Rect(pPos.x, pPos.y, pPos.x + pW, pPos.y + pH))
             }
 
-            nativeWidgetIds.forEachIndexed { idx, wId ->
+            // 2. Lock in ALL already-placed widgets so they never move
+            val unplacedWidgets = mutableListOf<Triple<Int, Float, Float>>()
+            nativeWidgetIds.forEach { wId ->
                 val prov = appWidgetManager.getAppWidgetInfo(wId)
                 if (prov != null) {
-                    val defX = 12f + (idx % 2).toFloat() * (if (compact) 150f else 185f)
-                    val defY = 190f + (idx / 2) * 210f
                     val wW = (nativeWidgetWidths[wId] ?: maxOf(prov.minWidth, if (compact) 190 else 220)).toFloat()
                     val wH = (nativeWidgetHeights[wId] ?: maxOf(prov.minHeight, 140)).toFloat()
-                    val wPos = if (DesktopWorkspaceManager.hasSavedOffset(prefs, currentDesktop, "native_widget_$wId", orientationKey)) {
-                        loadOffset("native_widget_$wId", Offset(defX, defY))
+                    if (DesktopWorkspaceManager.hasSavedOffset(prefs, currentDesktop, "native_widget_$wId", orientationKey)) {
+                        val wPos = loadOffset("native_widget_$wId", Offset(12f, 190f))
+                        list += DesktopBounds("widget_$wId", Rect(wPos.x, wPos.y, wPos.x + wW, wPos.y + wH))
                     } else {
-                        GridCollisionManager.findFirstEmptyPosition(
-                            wW, wH, availableWidthPx, availableHeightPx, dockHeight.value, sidePadding.value, list, "widget_$wId"
-                        )?.also { saveOffset("native_widget_$wId", it) } ?: Offset(defX, defY)
+                        unplacedWidgets += Triple(wId, wW, wH)
                     }
-                    list += DesktopBounds("widget_$wId", Rect(wPos.x, wPos.y, wPos.x + wW, wPos.y + wH))
                 }
             }
 
+            // 3. Lock in ALL already-placed shortcuts BEFORE placing new widgets
+            val unplacedApps = mutableListOf<InstalledApp>()
             visibleDesktopApps.forEach { app ->
                 val key = "shortcut_${app.packageName}"
-                val sPos = if (DesktopWorkspaceManager.hasSavedOffset(prefs, currentDesktop, key, orientationKey)) {
+                if (DesktopWorkspaceManager.hasSavedOffset(prefs, currentDesktop, key, orientationKey)) {
                     val saved = loadOffset(key, Offset.Zero)
-                    val savedRect = Rect(saved.x, saved.y, saved.x + shortcutW, saved.y + shortcutH)
-                    if (!GridCollisionManager.hasCollision(savedRect, list, key)) saved
-                    else GridCollisionManager.findFirstEmptyPosition(
-                        shortcutW, shortcutH, availableWidthPx, availableHeightPx, dockHeight.value, sidePadding.value, list, key
-                    )?.also { saveOffset(key, it) } ?: saved
+                    list += DesktopBounds(key, Rect(saved.x, saved.y, saved.x + shortcutW, saved.y + shortcutH))
                 } else {
-                    GridCollisionManager.findFirstEmptyPosition(
-                        shortcutW, shortcutH, availableWidthPx, availableHeightPx, dockHeight.value, sidePadding.value, list, key
-                    )?.also { saveOffset(key, it) } ?: Offset(sidePadding.value, 84f)
+                    unplacedApps += app
                 }
+            }
+
+            // 4. Now find empty slots for newly added widgets without displacing settled icons
+            unplacedWidgets.forEachIndexed { idx, (wId, wW, wH) ->
+                val defX = 12f + (idx % 2).toFloat() * (if (compact) 150f else 185f)
+                val defY = 190f + (idx / 2) * 210f
+                val wPos = GridCollisionManager.findFirstEmptyPosition(
+                    wW, wH, availableWidthPx, availableHeightPx, dockHeight.value, sidePadding.value, list, "widget_$wId"
+                )?.also { saveOffset("native_widget_$wId", it) } ?: Offset(defX, defY)
+                list += DesktopBounds("widget_$wId", Rect(wPos.x, wPos.y, wPos.x + wW, wPos.y + wH))
+            }
+
+            // 5. Finally find empty slots for newly added shortcuts
+            unplacedApps.forEach { app ->
+                val key = "shortcut_${app.packageName}"
+                val sPos = GridCollisionManager.findFirstEmptyPosition(
+                    shortcutW, shortcutH, availableWidthPx, availableHeightPx, dockHeight.value, sidePadding.value, list, key
+                )?.also { saveOffset(key, it) } ?: Offset(sidePadding.value, 84f)
                 list += DesktopBounds(key, Rect(sPos.x, sPos.y, sPos.x + shortcutW, sPos.y + shortcutH))
             }
+
             list
         }
+
 
 
         // Wallpaper is user-selected when available; otherwise use a calm Windows-like blue gradient.
