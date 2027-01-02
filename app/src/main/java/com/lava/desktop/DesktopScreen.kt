@@ -50,6 +50,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
@@ -1281,16 +1282,16 @@ fun DesktopScreen() {
 
 @Composable
 private fun StartMenu(
-
     modifier: Modifier, apps: List<InstalledApp>, searchText: String, onSearch: (String) -> Unit,
     onLaunch: (InstalledApp) -> Unit,
+    isDraggingOut: Boolean,
     onStartMenuDragStart: (InstalledApp, Offset) -> Unit,
     onStartMenuDragMove: (Offset) -> Unit,
     onStartMenuDragEnd: () -> Unit,
     onStartMenuDragCancel: () -> Unit,
     panelColor: Color, textColor: Color, accent: Color
 ) {
-    Surface(modifier, shape = RoundedCornerShape(22.dp), color = panelColor, shadowElevation = 20.dp) {
+    Surface(modifier.alpha(if (isDraggingOut) 0f else 1f), shape = RoundedCornerShape(22.dp), color = panelColor, shadowElevation = 20.dp) {
         Column(Modifier.padding(16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Start", color = textColor, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
