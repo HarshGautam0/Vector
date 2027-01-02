@@ -745,7 +745,6 @@ fun DesktopScreen() {
                         maxY = (availableHeightPx - dockHeight.value - shortcutH).coerceAtLeast(0f),
                         onMove = { saveOffset(key, it) },
                         resolvePosition = { candidate ->
-                                                    resolvePosition = { candidate ->
                             GridCollisionManager.resolveNonOverlappingDrop(
                                 desired = candidate,
                                 itemWidth = shortcutW,
@@ -964,16 +963,56 @@ fun DesktopScreen() {
 
         // Panels sit above the desktop but below the taskbar.
         when (openPanel) {
-            DesktopPanel.START -> StartMenu(
-            modifier = Modifier.align(Alignment.BottomCenter)
-                .padding(bottom = dockHeight + 16.dp)
-                .fillMaxWidth(if (isPortrait) .96f else .62f)
-                .widthIn(max = 560.dp)
-                .heightIn(max = availableHeight * .76f),
-            apps = apps, searchText = searchText, onSearch = { searchText = it },
-            onLaunch = ::launchApp, onAddDesktop = ::addDesktopApp,
-            panelColor = panelColor, textColor = textColor, accent = accent
-        )
+                        DesktopPanel.START -> {
+                val density = LocalDensity.current.density
+                StartMenu(
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                        .padding(bottom = dockHeight + 16.dp)
+                        .fillMaxWidth(if (isPortrait) .96f else .62f)
+                        .widthIn(max = 560.dp)
+                        .heightIn(max = availableHeight * .76f),
+                    apps = apps, searchText = searchText, onSearch = { searchText = it },
+                    onLaunch = ::launchApp,
+                    onStartMenuDragStart = { app, rootPos ->
+                        draggingFromStartApp = app
+                        draggingFromStartOffset = rootPos
+                    },
+                    onStartMenuDragMove = { delta ->
+                        if (openPanel == DesktopPanel.START) closePanel()
+                        draggingFromStartOffset += delta
+                    },
+                    onStartMenuDragEnd = {
+                        val dropped = draggingFromStartApp
+                        if (dropped != null) {
+                            val rawDp = Offset(
+                                draggingFromStartOffset.x / density - shortcutW / 2f,
+                                draggingFromStartOffset.y / density - shortcutH / 2f
+                            )
+                            val resolved = GridCollisionManager.resolveNonOverlappingDrop(
+                                desired = rawDp,
+                                itemWidth = shortcutW,
+                                itemHeight = shortcutH,
+                                screenWidth = availableWidthPx,
+                                screenHeight = availableHeightPx,
+                                dockHeight = dockHeight.value,
+                                sidePadding = sidePadding.value,
+                                obstacles = allObstacles,
+                                ignoreId = "shortcut_${dropped.packageName}",
+                                snapToGrid = snapToGrid
+                            ) ?: rawDp
+                            saveOffset("shortcut_${dropped.packageName}", resolved)
+                            if (dropped.packageName !in desktopPackages) {
+                                desktopPackages = desktopPackages + dropped.packageName
+                                DesktopWorkspaceManager.saveDesktopApps(prefs, currentDesktop, desktopPackages)
+                            }
+                        }
+                        draggingFromStartApp = null
+                    },
+                    onStartMenuDragCancel = { draggingFromStartApp = null },
+                    panelColor = panelColor, textColor = textColor, accent = accent
+                )
+            }
+
 
             DesktopPanel.SETTINGS -> SettingsPanel(
                 modifier = Modifier.align(Alignment.Center).padding(12.dp)
@@ -1208,17 +1247,36 @@ fun DesktopScreen() {
                             .padding(end = 5.dp)
                     )
                 }
-                 IconButton(onClick = { togglePanel(DesktopPanel.SETTINGS) }, modifier = Modifier.size(43.dp)) {
+                                 IconButton(onClick = { togglePanel(DesktopPanel.SETTINGS) }, modifier = Modifier.size(43.dp)) {
                 Icon(Icons.Default.Edit, contentDescription = "Customize desktop", tint = if (theme.dark) Color.White else Color(0xFF263445), modifier = Modifier.size(21.dp))
             }
         }
     }
 
+        val dragGhostApp = draggingFromStartApp
+        if (dragGhostApp != null && openPanel == null) {
+            val density = LocalDensity.current.density
+            val ghostX = (draggingFromStartOffset.x / density - shortcutW / 2f).coerceIn(0f, (availableWidthPx - shortcutW).coerceAtLeast(0f))
+            val ghostY = (draggingFromStartOffset.y / density - shortcutH / 2f).coerceIn(0f, (availableHeightPx - shortcutH).coerceAtLeast(0f))
+            Surface(
+                modifier = Modifier.offset(ghostX.dp, ghostY.dp).size(shortcutW.dp, shortcutH.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = panelColor.copy(alpha = 0.92f),
+                shadowElevation = 16.dp,
+                border = androidx.compose.foundation.BorderStroke(2.dp, accent)
+            ) {
+                Column(Modifier.fillMaxSize().padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Image(dragGhostApp.icon, dragGhostApp.name, Modifier.size(40.dp))
+                    Text(dragGhostApp.name, color = textColor, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
     }
 }
 
 @Composable
 private fun StartMenu(
+
     modifier: Modifier, apps: List<InstalledApp>, searchText: String, onSearch: (String) -> Unit,
     onLaunch: (InstalledApp) -> Unit,
     onStartMenuDragStart: (InstalledApp, Offset) -> Unit,
@@ -1308,7 +1366,9 @@ private fun SettingsPanel(
     onTheme: (Int) -> Unit, onAccent: (Int) -> Unit, onName: (String) -> Unit,
     onWallpaper: () -> Unit, 
     onChoosePhoto: () -> Unit, onRemoveWallpaper: () -> Unit, hasWallpaper: Boolean,
+    snapToGrid: Boolean, onSnapToGrid: (Boolean) -> Unit,
     //onLockScreenWallpaper: () -> Unit,
+
 
     taskbarTransparent: Boolean, taskbarAccentMode: Boolean,
     onTaskbarTransparent: (Boolean) -> Unit, onTaskbarAccentMode: (Boolean) -> Unit,
@@ -1345,13 +1405,14 @@ private fun SettingsPanel(
             "Home Screen" -> {
                 Text("Home screen", color = textColor, fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(welcomeName, onName, Modifier.fillMaxWidth(), label = { Text("Welcome name") }, singleLine = true,
-                        VisibilityRow("Snap icons to grid", snapToGrid, onSnapToGrid, textColor)
                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor = textColor, unfocusedTextColor = textColor,
                         focusedLabelColor = accent, unfocusedLabelColor = textColor.copy(alpha = .75f), cursorColor = accent,
                         focusedBorderColor = accent, unfocusedBorderColor = textColor.copy(alpha = .45f)))
+                VisibilityRow("Snap icons to grid", snapToGrid, onSnapToGrid, textColor)
                 Button(onClick = onWallpaper, colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = readableOn(accent))) {
                     Icon(Icons.Default.Wallpaper, null); Spacer(Modifier.width(7.dp)); Text("Choose wallpaper")
-                }
+            }
+
                 /*LockScreenWallpaperButton(
     onLaunchPicker = onLockScreenWallpaper,
     accent = accent,
