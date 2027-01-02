@@ -15,7 +15,6 @@
 
 </div>
 
-
 ---
 
 ## ✨ Key Features
@@ -25,19 +24,24 @@ Switch seamlessly between **two completely independent workspaces** from the tas
 * **Separate Layouts:** Desktop 1 and Desktop 2 maintain their own app shortcuts, grid positions, and custom setups.
 * **Independent Widgets & Frames:** Widgets, pinch-to-resize dimensions, and Photo Frames placed on Desktop 1 never appear on or interfere with Desktop 2.
 * **Isolated Taskbars:** Each desktop tracks its own recently launched apps and pinned items.
-* **Per-Desktop Personalization:** Set distinct home wallpapers, sticky notes, and workspace themes for each desktop.
+* **Per-Desktop Personalization:** Set distinct home wallpapers, sticky notes, grid alignment preferences, and workspace themes for each desktop.
 
-### 🧩 Strict Zero-Overlap Grid & Collision Engine
-* **Smart Auto-Placement:** Newly added app shortcuts, native Android widgets, and Photo Frames automatically find the first open space on the active desktop—never stacking on top of existing items.
+### 🧩 Strict Zero-Overlap & Snap-to-Grid Engine
+* **Smart Auto-Placement:** Newly added app shortcuts, native Android widgets, and Photo Frames automatically find the first open space without displacing already-settled icons.
+* **Snap-to-Grid Alignment Toggle:** Enable **Snap icons to grid** in Desktop Settings to automatically align dragged icons into crisp rows and columns, or turn it off for freeform pixel placement.
 * **Collision-Free Drag & Pinch-Resize:** Drag icons anywhere or two-finger pinch-resize widgets and photo frames with built-in boundary and collision protection.
 
+### 🚀 Interactive Start Menu & Animated Drag-and-Drop
+* **Instant Search & App Grid:** Filter installed apps in real time from a clean Windows-style Start Menu.
+* **Animated Drag-to-Desktop:** Long-press and drag any app icon out of the Start Menu—the menu fades away while a live floating icon glides under your finger onto the desktop.
+* **Quick App Info / Uninstall:** Long-press and hold any app in the Start Menu (or on the taskbar) to open an **App info / Uninstall** popup directly.
+
 ### 🎨 Rich Customization & Wallpaper Controls
-* **Home & Lock Screen Wallpapers:** Set custom home screen backgrounds per desktop, plus a dedicated **Lock Screen Wallpaper** picker (`WallpaperManager.FLAG_LOCK`) to update the native Android lock screen directly.
 * **11 Curated Themes & 12 Accent Colors:** Choose from *Aurora Blue*, *Midnight Black*, *Neon Purple*, *Ocean Teal*, *Light Glass*, *Graphite*, *Rose Gold*, *Forest Green*, *Sunset*, *Arctic Silver*, and *Crimson Night*.
 * **Taskbar Modes:** Switch between a frosted glass transparent taskbar or accent-tinted taskbar styling.
+* **Custom Adaptive Vector Icon:** Features a custom Windows-inspired 4-tile desktop launcher icon (`ic_launcher.xml`).
 
 ### 🛠️ Built-In Desktop Tools & Widgets
-* **Windows-Style Start Menu:** Instant app search, scrollable app grid, and long-press drag-to-desktop shortcut creation.
 * **Native Android Widget Host:** Long-press any empty space on the desktop to pick, bind, configure, and pinch-resize system widgets.
 * **Independent Photo Frame:** Display a movable, pinch-resizable photo frame on your desktop separate from your wallpaper.
 * **Integrated Utilities:** Quick access to **Weather** (with GPS city auto-detection via Open-Meteo), **Notes**, **Calendar**, **Calculator**, **Stopwatch**, **Timer**, and **Local Music Player**.
@@ -48,12 +52,14 @@ Switch seamlessly between **two completely independent workspaces** from the tas
 
 ```text
 app/src/main/
-├── AndroidManifest.xml                  # Permissions, queries, and activity declarations
+├── AndroidManifest.xml                  # Permissions, queries, and Home/Launcher activity setup
+├── res/drawable/
+│   └── ic_launcher.xml                  # Custom 4-tile rounded desktop vector icon
 └── java/com/lava/desktop/
     ├── MainActivity.kt                  # App entry point and edge-to-edge Compose host
-    ├── DesktopScreen.kt                 # Main desktop canvas, taskbar, panels, and utilities
-    ├── VectorExtras.kt                  # VirtualDesktopPill, PinchMovableBox, and app info helpers
-    └── VectorUpdates.kt                 # LockScreenWallpaperHelper, DesktopWorkspaceManager & GridCollisionManager
+    ├── DesktopScreen.kt                 # Main desktop canvas, Start Menu, taskbar, panels & utilities
+    ├── VectorExtras.kt                  # VirtualDesktopPill, PinchMovableBox & safe app info helpers
+    └── VectorUpdates.kt                 # DesktopWorkspaceManager & GridCollisionManager (Snap-to-Grid)
 ```
 
 ---
@@ -81,7 +87,7 @@ app/src/main/
 1. **Clone the repository:**
    ```bash
    git clone https://github.com
-   cd vector_main
+   cd Vector
    ```
 2. **Build the Debug APK via Gradle:**
    ```bash
@@ -98,12 +104,6 @@ app/src/main/
 | :--- | :--- |
 | `INTERNET` | Fetches live weather forecasts and geocoding data. |
 | `ACCESS_COARSE_LOCATION` | Detects your current city for local weather updates. |
-| `SET_WALLPAPER` | Applies images directly to the native Android lock screen. |
-
----
-
-## 📝 Note on MDM-Managed Devices
-On institutional or enterprise MDM-managed tablets (such as government-distributed tablets), the device administrator policy may restrict third-party apps from registering as the default `HOME` launcher. Vector works both as a standalone full-screen desktop workspace app (`CATEGORY_LAUNCHER`) and, on standard consumer Android devices, as a full default Home screen replacement (`CATEGORY_HOME`).
 
 ---
 
