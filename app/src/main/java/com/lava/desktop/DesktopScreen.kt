@@ -1361,7 +1361,7 @@ private fun StartMenu(
                             modifier = Modifier.background(MaterialTheme.colorScheme.surface)
                         ) {
                             DropdownMenuItem(
-                                text = { Text("App info / Uninstall", color = MaterialTheme.colorScheme.onSurface) },
+                                text = { Text("App info ", color = MaterialTheme.colorScheme.onSurface) },
                                 onClick = {
                                     itemMenuOpen = false
                                     openSafeAppInfo(itemContext, app.packageName)
@@ -1900,7 +1900,7 @@ private fun AppTaskbarButton(
             modifier = Modifier.background(MaterialTheme.colorScheme.surface)
         ) {
             DropdownMenuItem(
-                text = { Text("App info / Uninstall", color = MaterialTheme.colorScheme.onSurface) },
+                text = { Text("App info ", color = MaterialTheme.colorScheme.onSurface) },
                 onClick = {
                     menuExpanded = false
                     openSafeAppInfo(context, app.packageName)
